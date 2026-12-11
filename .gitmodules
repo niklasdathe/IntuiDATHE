@@ -4,3 +4,6 @@
 [submodule "IntuiGUI"]
 	path = IntuiGUI
 	url = https://github.com/niklasdathe/IntuiGUI.git
+[submodule "linuxcnc-lathe-sim"]
+	path = linuxcnc-lathe-sim
+	url = https://github.com/niklasdathe/linuxcnc-lathe-sim.git

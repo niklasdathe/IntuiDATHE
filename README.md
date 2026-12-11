@@ -4,3 +4,12 @@
 
 ---
 
+## Repositories
+
+| Submodule | Role |
+| --- | --- |
+| [`IntuiCAM`](https://github.com/niklasdathe/IntuiCAM) | CAM core, viewer and post-processor (pure Rust) |
+| [`IntuiGUI`](https://github.com/niklasdathe/IntuiGUI) | LinuxCNC operator interface |
+| [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests |
+
+Clone with `git clone --recursive`, or run `git submodule update --init` after cloning.
