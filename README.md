@@ -1,24 +1,101 @@
 # IntuiDATHE
 
-**IntuiDATHE** (Intuitive Digital Lathe) will be an open-source project aimed at unifying CAM and CNC control into a single, seamless application. By merging the standalone **IntuiCAM** (CAM software with 3D viewer and toolpath generation) and **IntuiGUI** (QtVCP-based LinuxCNC interface), IntuiDATHE will empower CNC operators with an integrated workflow: from CAD import to toolpath generation and machine execution—without ever leaving the GUI.
+**IntuiDATHE** (Intuitive Digital Lathe) brings CAM and CNC control for small lathes
+together: open a STEP part, let the CAM plan and check every operation, and run the
+program from an operator screen that shows the same machine, the same tools and the same
+toolpaths. This repository ties the pieces together as git submodules; the work happens
+in each of them.
 
----
+> **Experimental.** No part of the toolchain has run on a physical lathe yet. Everything
+> is verified against virtual LinuxCNC lathes. Do not run generated programs on a real
+> machine without independent simulation, a dry run and supervision.
+
+## How the pieces fit
+
+```mermaid
+flowchart LR
+    STEP[STEP part] --> CAM
+    subgraph CAM [IntuiCAM]
+        plan[plan + simulate] --> post[post G-code<br/>read back]
+    end
+    post -->|program, tools,<br/>machine twin| GUI
+    subgraph GUI [IntuiGUI]
+        screens[operator screens] --> ctrl[Controller trait]
+    end
+    ctrl -->|linuxcncrsh + halcmd| LCNC[LinuxCNC 2.10]
+    ctrl -.->|future| OTHER[own Rust / serial controller]
+    LCNC --- SIM[linuxcnc-lathe-sim<br/>virtual lathes + Vismach]
+    LCNC --- REAL[real lathe]
+```
+
+1. **CAM: [IntuiCAM](https://github.com/niklasdathe/IntuiCAM)** reads the STEP file,
+   finds the spindle axis and the bar stock, plans facing, drilling, roughing,
+   finishing, grooving, threading and parting off for the chosen machine and tool set,
+   simulates every cut, and posts G-code (ISO 6983, LinuxCNC or Fanuc dialect). The
+   program is read back by an independent parser and simulated again before it is
+   released. Pure Rust; desktop, CLI, browser (WebAssembly) and a SolidCraft plugin.
+2. **Operator screen: [IntuiGUI](https://github.com/niklasdathe/IntuiGUI)** is the
+   screen at the machine. It is being rewritten from scratch in Rust on egui/wgpu and
+   shares IntuiCAM's crates instead of copying them: the 3D viewport, the machine twin,
+   the program reader (`intuicam-nc`) and the job pipeline. The screens talk only to a
+   controller-neutral `Controller` trait (`intuigui-controller`, with the
+   `intuigui-protocol` types), so LinuxCNC is one backend and a future Rust or serial
+   controller plugs in without touching the screens. Today the protocol, the trait, the
+   LinuxCNC backend (tested live against LinuxCNC's own status) and a mock backend exist,
+   with a conformance suite whose expected states were recorded from LinuxCNC; the
+   screens follow the usability work in its
+   [roadmap](https://github.com/niklasdathe/IntuiGUI/blob/main/docs/roadmap.md).
+3. **Controller: LinuxCNC, or its simulation.** The LinuxCNC backend
+   (`intuigui-backend-linuxcnc`) runs LinuxCNC as a separate program and speaks its
+   documented `linuxcncrsh` protocol and `halcmd`; it never links LinuxCNC's GPL
+   libraries. **[linuxcnc-lathe-sim](https://github.com/niklasdathe/linuxcnc-lathe-sim)**
+   provides the virtual lathes that stand in for the real one: ModuLathe v2 (the default
+   machine), a 6-station turret desktop lathe, a bench lathe and a generic Fanuc-style
+   lathe, each with headless, AXIS, QtDragon and Gmoccapy configs and, for the first two,
+   a Vismach 3D model. IntuiCAM's CI runs its posted programs on these machines and
+   compares the cut part with the model (closed loop); IntuiGUI's controller conformance suite
+   records its expected states on the same machines.
+
+The machine profiles match key by key: the IntuiCAM profile ids (`modulathe-v2`,
+`haas-desktop-lathe`, `bench-linuxcnc`, `generic-fanuc`) are the ids in the sim's
+`machines.json`, and a test in each repository checks the limits, speeds and
+accelerations against the other.
+
+## What it looks like today
+
+**IntuiCAM** plans a part on the ModuLathe v2 with the Paulimot 12 mm tool set; the
+G-code view shows the program after it was read back and simulated again.
+
+![IntuiCAM: toolpaths with the Edit panel](https://raw.githubusercontent.com/niklasdathe/IntuiCAM/main/docs/images/toolpath-edit.png)
+
+![IntuiCAM: the G-code view after read-back](https://raw.githubusercontent.com/niklasdathe/IntuiCAM/main/docs/images/gcode-verified.png)
+
+**linuxcnc-lathe-sim** runs the program on a virtual ModuLathe v2 in LinuxCNC 2.10,
+here in AXIS with the Vismach model.
+
+![linuxcnc-lathe-sim: ModuLathe v2 in AXIS and Vismach](https://raw.githubusercontent.com/niklasdathe/linuxcnc-lathe-sim/main/docs/images/modulathe-v2-axis-vismach.png)
+
+**IntuiGUI** has no screens yet, so there is nothing to show. The 2025 Python/QtVCP screen
+was removed and is kept only in its git history.
 
 ## Repositories
 
-| Submodule | Role |
-| --- | --- |
-| [`IntuiCAM`](https://github.com/niklasdathe/IntuiCAM) | CAM core, viewer and post-processor (pure Rust) |
-| [`IntuiGUI`](https://github.com/niklasdathe/IntuiGUI) | LinuxCNC operator interface |
-| [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests |
+| Submodule | Role | Build and test |
+| --- | --- | --- |
+| [`IntuiCAM`](https://github.com/niklasdathe/IntuiCAM) | CAM core, viewer and post-processor (pure Rust) | `cargo run --release -p intuicam-app`, `cargo test --workspace` |
+| [`IntuiGUI`](https://github.com/niklasdathe/IntuiGUI) | Operator screen and controller interface (Rust rewrite, early) | `cargo test --workspace` |
+| [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests | `python3 -m pytest tests` (live tests need a LinuxCNC build, see its README) |
 
 Clone with `git clone --recursive`, or run `git submodule update --init` after cloning.
+IntuiCAM and IntuiGUI are separate Cargo workspaces and each is built in its own
+directory; there is no top-level workspace. The submodules are pinned to their `main`
+commits and bumped together.
 
 ## Licence
 
 Proprietary, all rights reserved: see [`LICENSE`](LICENSE). No permission is given to use,
 copy, modify or distribute IntuiDATHE or its submodules without the copyright holder's
 written permission. Each submodule has its own `LICENSE` and `THIRD_PARTY_NOTICES.md`;
-third-party material in them (for example the MIT-licensed ModuLathe v2 geometry and the
-GPL-licensed QtVCP files in IntuiGUI) keeps its own licence. Versions of the submodules
+third-party material in them (for example the MIT-licensed ModuLathe v2 geometry, and the
+GPL-licensed QtVCP files in older IntuiGUI versions in its git history) keeps its own licence. Versions of the submodules
 published before 12 December 2026 stay available under the open licences they had then.
