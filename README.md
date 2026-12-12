@@ -13,3 +13,12 @@
 | [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests |
 
 Clone with `git clone --recursive`, or run `git submodule update --init` after cloning.
+
+## Licence
+
+Proprietary, all rights reserved: see [`LICENSE`](LICENSE). No permission is given to use,
+copy, modify or distribute IntuiDATHE or its submodules without the copyright holder's
+written permission. Each submodule has its own `LICENSE` and `THIRD_PARTY_NOTICES.md`;
+third-party material in them (for example the MIT-licensed ModuLathe v2 geometry and the
+GPL-licensed QtVCP files in IntuiGUI) keeps its own licence. Versions of the submodules
+published before 12 December 2026 stay available under the open licences they had then.
