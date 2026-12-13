@@ -10,6 +10,11 @@ in each of them.
 > is verified against virtual LinuxCNC lathes. Do not run generated programs on a real
 > machine without independent simulation, a dry run and supervision.
 
+**Try it in your browser** (WebAssembly, runs locally, nothing is uploaded):
+[IntuiCAM](https://niklasdathe.github.io/IntuiCAM/) and the
+[IntuiGUI demo](https://niklasdathe.github.io/IntuiGUI/), which drives a stand-in lathe
+(IntuiGUI's mock controller), not LinuxCNC or a machine.
+
 ## How the pieces fit
 
 ```mermaid
@@ -78,7 +83,8 @@ here in AXIS with the Vismach model.
 
 **IntuiGUI** shows its first screen, a prototype for the usability tests: the machine
 state on top in its IEC 60073 colour, the tool position with X as a diameter, and the one
-obvious next step as the blue button. It runs on the mock controller (here) or on LinuxCNC.
+obvious next step as the blue button. It runs on the mock controller (here) or on LinuxCNC;
+[try the demo in your browser](https://niklasdathe.github.io/IntuiGUI/).
 
 ![IntuiGUI: the machine page while a program runs](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/machine-page-running.png)
 
