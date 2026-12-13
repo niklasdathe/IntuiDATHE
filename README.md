@@ -41,9 +41,10 @@ flowchart LR
    controller-neutral `Controller` trait (`intuigui-controller`, with the
    `intuigui-protocol` types), so LinuxCNC is one backend and a future Rust or serial
    controller plugs in without touching the screens. Today the protocol, the trait, the
-   LinuxCNC backend (tested live against LinuxCNC's own status) and a mock backend exist,
-   with a conformance suite whose expected states were recorded from LinuxCNC; the
-   screens follow the usability work in its
+   LinuxCNC backend (tested live against LinuxCNC's own status and linuxcnc-grpc) and a
+   mock backend exist, with a conformance suite whose expected states were recorded from
+   LinuxCNC, plus a first machine page on the design system; the screens follow the
+   usability work in its
    [roadmap](https://github.com/niklasdathe/IntuiGUI/blob/main/docs/roadmap.md).
 3. **Controller: LinuxCNC, or its simulation.** The LinuxCNC backend
    (`intuigui-backend-linuxcnc`) runs LinuxCNC as a separate program and speaks its
@@ -75,8 +76,11 @@ here in AXIS with the Vismach model.
 
 ![linuxcnc-lathe-sim: ModuLathe v2 in AXIS and Vismach](https://raw.githubusercontent.com/niklasdathe/linuxcnc-lathe-sim/main/docs/images/modulathe-v2-axis-vismach.png)
 
-**IntuiGUI** has no screens yet, so there is nothing to show. The 2025 Python/QtVCP screen
-was removed and is kept only in its git history.
+**IntuiGUI** shows its first screen, a prototype for the usability tests: the machine
+state on top in its IEC 60073 colour, the tool position with X as a diameter, and the one
+obvious next step as the blue button. It runs on the mock controller (here) or on LinuxCNC.
+
+![IntuiGUI: the machine page while a program runs](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/machine-page-running.png)
 
 ## Repositories
 
