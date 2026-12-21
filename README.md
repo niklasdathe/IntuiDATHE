@@ -51,8 +51,8 @@ flowchart LR
    controller plugs in without touching the screens. Today the protocol, the trait, the
    LinuxCNC backend (tested live against LinuxCNC's own status and linuxcnc-grpc) and a
    mock backend exist, with a conformance suite whose expected states were recorded from
-   LinuxCNC, plus a first machine page on the design system; the screens follow the
-   usability work in its
+   LinuxCNC, plus prototypes of a machine, a program and a messages page; the screens
+   follow the usability work in its
    [roadmap](https://github.com/niklasdathe/IntuiGUI/blob/main/docs/roadmap.md).
 3. **Controller: LinuxCNC, or its simulation.** The LinuxCNC backend
    (`intuigui-backend-linuxcnc`) runs LinuxCNC as a separate program and speaks its
@@ -92,12 +92,19 @@ here in AXIS with the Vismach model.
 
 ![linuxcnc-lathe-sim: ModuLathe v2 in AXIS and Vismach](https://raw.githubusercontent.com/niklasdathe/linuxcnc-lathe-sim/main/docs/images/modulathe-v2-axis-vismach.png)
 
-**IntuiGUI** shows its first screen, a prototype for the usability tests: the machine
-state on top in its IEC 60073 colour, the tool position with X as a diameter, and the one
-obvious next step as the blue button. It runs on the mock controller (here) or on LinuxCNC;
+**IntuiGUI** has three pages so far, prototypes for the usability tests. The machine page
+shows the machine state on top in its IEC 60073 colour, the tool position with X as a
+diameter, jogging, spindle and overrides, and the one obvious next step as the blue button.
+It runs on the mock controller (here) or on LinuxCNC;
 [try the demo in your browser](https://niklasdathe.github.io/IntuiGUI/).
 
 ![IntuiGUI: the machine page while a program runs](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/machine-page-running.png)
+
+The program page picks and runs a program, or opens an IntuiCAM project, and draws the
+toolpath with the tool's position while the controller runs it (here LinuxCNC on the
+virtual ModuLathe v2). The messages page logs every LinuxCNC error and operator message.
+
+![IntuiGUI: the program page drawing the toolpath while LinuxCNC runs it](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/program-toolpath.png)
 
 **IntuiSCAN** is a design, shown here as a CAD render and not a photo: the transmitter
 (left) sends a light curtain past the part, and the receiver (right) images the part's
