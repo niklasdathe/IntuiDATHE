@@ -7,3 +7,6 @@
 [submodule "linuxcnc-lathe-sim"]
 	path = linuxcnc-lathe-sim
 	url = https://github.com/niklasdathe/linuxcnc-lathe-sim.git
+[submodule "IntuiSCAN"]
+	path = IntuiSCAN
+	url = https://github.com/niklasdathe/IntuiSCAN.git

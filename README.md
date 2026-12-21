@@ -3,8 +3,9 @@
 **IntuiDATHE** (Intuitive Digital Lathe) brings CAM and CNC control for small lathes
 together: open a STEP part, let the CAM plan and check every operation, and run the
 program from an operator screen that shows the same machine, the same tools and the same
-toolpaths. This repository ties the pieces together as git submodules; the work happens
-in each of them.
+toolpaths. A low-cost optical scanner that measures the turned part between cuts is in
+design. This repository ties the pieces together as git submodules; the work happens in
+each of them.
 
 > **Experimental.** No part of the toolchain has run on a physical lathe yet. Everything
 > is verified against virtual LinuxCNC lathes. Do not run generated programs on a real
@@ -31,6 +32,8 @@ flowchart LR
     ctrl -.->|future| OTHER[own Rust / serial controller]
     LCNC --- SIM[linuxcnc-lathe-sim<br/>virtual lathes + Vismach]
     LCNC --- REAL[real lathe]
+    REAL -.->|planned: part between cuts| SCAN[IntuiSCAN<br/>optical profile scanner]
+    SCAN -.->|planned: measured profile| CAM
 ```
 
 1. **CAM: [IntuiCAM](https://github.com/niklasdathe/IntuiCAM)** reads the STEP file,
@@ -61,6 +64,14 @@ flowchart LR
    a Vismach 3D model. IntuiCAM's CI runs its posted programs on these machines and
    compares the cut part with the model (closed loop); IntuiGUI's controller conformance suite
    records its expected states on the same machines.
+4. **Measurement: [IntuiSCAN](https://github.com/niklasdathe/IntuiSCAN)** is an optical
+   profile scanner for the lathe's Z carriage: a telecentric line-sensor head that
+   measures one edge of the turned part between cuts, independently of the X slide. The
+   repository holds the optics, an end-to-end simulation, the Rust runtime (edge fit,
+   calibration, profile output), the CAD and the parts list. It is designed and simulated
+   only: nothing has been built or measured. Its runtime writes the measured profile in a
+   [format meant for IntuiCAM](https://github.com/niklasdathe/IntuiSCAN/blob/main/docs/formats/edges-v1.md)
+   (`profile-v1.json`), which IntuiCAM does not read yet.
 
 The machine profiles match key by key: the IntuiCAM profile ids (`modulathe-v2`,
 `haas-desktop-lathe`, `bench-linuxcnc`, `generic-fanuc`) are the ids in the sim's
@@ -88,6 +99,12 @@ obvious next step as the blue button. It runs on the mock controller (here) or o
 
 ![IntuiGUI: the machine page while a program runs](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/machine-page-running.png)
 
+**IntuiSCAN** is a design, shown here as a CAD render and not a photo: the transmitter
+(left) sends a light curtain past the part, and the receiver (right) images the part's
+edge onto a line sensor.
+
+![IntuiSCAN: cutaway render of the scanner head with the light path](https://raw.githubusercontent.com/niklasdathe/IntuiSCAN/main/docs/figures/cad/tls2v2_cutaway.png)
+
 ## Repositories
 
 | Submodule | Role | Build and test |
@@ -95,9 +112,10 @@ obvious next step as the blue button. It runs on the mock controller (here) or o
 | [`IntuiCAM`](https://github.com/niklasdathe/IntuiCAM) | CAM core, viewer and post-processor (pure Rust) | `cargo run --release -p intuicam-app`, `cargo test --workspace` |
 | [`IntuiGUI`](https://github.com/niklasdathe/IntuiGUI) | Operator screen and controller interface (Rust rewrite, early) | `cargo test --workspace` |
 | [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests | `python3 -m pytest tests` (live tests need a LinuxCNC build, see its README) |
+| [`IntuiSCAN`](https://github.com/niklasdathe/IntuiSCAN) | Optical profile scanner: optics, simulation, Rust runtime, CAD, parts list (design stage) | `cargo test --release --workspace`, `python3 -m pytest sim -q -m "not slow"` |
 
 Clone with `git clone --recursive`, or run `git submodule update --init` after cloning.
-IntuiCAM and IntuiGUI are separate Cargo workspaces and each is built in its own
+IntuiCAM, IntuiGUI and IntuiSCAN are separate Cargo workspaces and each is built in its own
 directory; there is no top-level workspace. The submodules are pinned to their `main`
 commits and bumped together.
 
