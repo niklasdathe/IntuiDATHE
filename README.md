@@ -3,9 +3,9 @@
 **IntuiDATHE** (Intuitive Digital Lathe) brings CAM and CNC control for small lathes
 together: open a STEP part, let the CAM plan and check every operation, and run the
 program from an operator screen that shows the same machine, the same tools and the same
-toolpaths. A low-cost optical scanner that measures the turned part between cuts is in
-design. This repository ties the pieces together as git submodules; the work happens in
-each of them.
+toolpaths. A desktop lathe made for this toolchain and a low-cost optical scanner that
+measures the turned part between cuts are in design. This repository ties the pieces
+together as git submodules; the work happens in each of them.
 
 > **Experimental.** No part of the toolchain has run on a physical lathe yet. Everything
 > is verified against virtual LinuxCNC lathes. Do not run generated programs on a real
@@ -32,6 +32,7 @@ flowchart LR
     ctrl -.->|future| OTHER[own Rust / serial controller]
     LCNC --- SIM[linuxcnc-lathe-sim<br/>virtual lathes + Vismach]
     LCNC --- REAL[real lathe]
+    LATHE[IntuiLATHE<br/>desktop lathe, design study] -.->|planned: build it| REAL
     REAL -.->|planned: part between cuts| SCAN[IntuiSCAN<br/>optical profile scanner]
     SCAN -.->|measured profile<br/>simulated so far| CAM
 ```
@@ -74,6 +75,14 @@ flowchart LR
    (`profile-v1.json`). IntuiCAM's `compare-scan` command
    [reads it and judges the outside diameters](https://github.com/niklasdathe/IntuiCAM/blob/main/docs/scan-profile.md)
    against their tolerances, so far on simulated scans only.
+5. **Machine: [IntuiLATHE](https://github.com/niklasdathe/IntuiLATHE)** is the mechanical
+   design of the lathe this toolchain is meant for: an enclosed 45° slant-bed desktop lathe
+   with a 100 mm chuck, an 8-station turret, a tailstock, flood coolant and room for the
+   IntuiSCAN head on the Z saddle. The repository holds the requirements, the compared
+   concepts, the calculations, the CAD and the cost estimate. It is a design study: nothing
+   has been built or measured, and the current design still misses some of its own targets,
+   which its [design page](https://github.com/niklasdathe/IntuiLATHE/blob/main/mechanics/design/README.md)
+   lists.
 
 The machine profiles match key by key: the IntuiCAM profile ids (`modulathe-v2`,
 `haas-desktop-lathe`, `bench-linuxcnc`, `generic-fanuc`) are the ids in the sim's
@@ -114,6 +123,12 @@ edge onto a line sensor.
 
 ![IntuiSCAN: cutaway render of the scanner head with the light path](https://raw.githubusercontent.com/niklasdathe/IntuiSCAN/main/docs/figures/cad/tls2v2_cutaway.png)
 
+**IntuiLATHE** is a design study, also shown as a CAD render and not a photo: the lathe with
+its lid open, the spindle and chuck on the left, the turret behind the part, the tailstock on
+the right and the operator screen on its swivel arm.
+
+![IntuiLATHE: render of the desktop lathe with its lid open](https://raw.githubusercontent.com/niklasdathe/IntuiLATHE/main/mechanics/design/photo_open.png)
+
 ## Repositories
 
 | Submodule | Role | Build and test |
@@ -122,11 +137,12 @@ edge onto a line sensor.
 | [`IntuiGUI`](https://github.com/niklasdathe/IntuiGUI) | Operator screen and controller interface (Rust rewrite, early) | `cargo test --workspace` |
 | [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests | `python3 -m pytest tests` (live tests need a LinuxCNC build, see its README) |
 | [`IntuiSCAN`](https://github.com/niklasdathe/IntuiSCAN) | Optical profile scanner: optics, simulation, Rust runtime, CAD, parts list (design stage) | `cargo test --release --workspace`, `python3 -m pytest sim -q -m "not slow"` |
+| [`IntuiLATHE`](https://github.com/niklasdathe/IntuiLATHE) | Mechanical design of the desktop lathe: requirements, concepts, calculations, CAD, cost (design study) | `cd mechanics && python3 -m pytest -q` |
 
 Clone with `git clone --recursive`, or run `git submodule update --init` after cloning.
 IntuiCAM, IntuiGUI and IntuiSCAN are separate Cargo workspaces and each is built in its own
-directory; there is no top-level workspace. The submodules are pinned to their `main`
-commits and bumped together.
+directory; there is no top-level workspace. IntuiLATHE is Python and CAD only. The
+submodules are pinned to their `main` commits and bumped together.
 
 ## Licence
 
