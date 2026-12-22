@@ -33,7 +33,7 @@ flowchart LR
     LCNC --- SIM[linuxcnc-lathe-sim<br/>virtual lathes + Vismach]
     LCNC --- REAL[real lathe]
     REAL -.->|planned: part between cuts| SCAN[IntuiSCAN<br/>optical profile scanner]
-    SCAN -.->|planned: measured profile| CAM
+    SCAN -.->|measured profile<br/>simulated so far| CAM
 ```
 
 1. **CAM: [IntuiCAM](https://github.com/niklasdathe/IntuiCAM)** reads the STEP file,
@@ -70,8 +70,10 @@ flowchart LR
    repository holds the optics, an end-to-end simulation, the Rust runtime (edge fit,
    calibration, profile output), the CAD and the parts list. It is designed and simulated
    only: nothing has been built or measured. Its runtime writes the measured profile in a
-   [format meant for IntuiCAM](https://github.com/niklasdathe/IntuiSCAN/blob/main/docs/formats/edges-v1.md)
-   (`profile-v1.json`), which IntuiCAM does not read yet.
+   [documented format](https://github.com/niklasdathe/IntuiSCAN/blob/main/docs/formats/edges-v1.md)
+   (`profile-v1.json`). IntuiCAM's `compare-scan` command
+   [reads it and judges the outside diameters](https://github.com/niklasdathe/IntuiCAM/blob/main/docs/scan-profile.md)
+   against their tolerances, so far on simulated scans only.
 
 The machine profiles match key by key: the IntuiCAM profile ids (`modulathe-v2`,
 `haas-desktop-lathe`, `bench-linuxcnc`, `generic-fanuc`) are the ids in the sim's
