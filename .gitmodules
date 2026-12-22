@@ -10,3 +10,6 @@
 [submodule "IntuiSCAN"]
 	path = IntuiSCAN
 	url = https://github.com/niklasdathe/IntuiSCAN.git
+[submodule "IntuiLATHE"]
+	path = IntuiLATHE
+	url = https://github.com/niklasdathe/IntuiLATHE.git
