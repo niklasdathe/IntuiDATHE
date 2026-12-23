@@ -1,0 +1,21 @@
+# Films IntuiGUI. Built by video/make.py, which puts IntuiGUI's main into video/work/src and
+# starts from its Cargo.lock, so the film shows the app with the packages it ships with.
+[package]
+name = "film-intuigui"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+intuigui-app = { path = "../../src/IntuiGUI/crates/intuigui-app" }
+intuigui-backend-linuxcnc = { path = "../../src/IntuiGUI/crates/intuigui-backend-linuxcnc" }
+intuigui-backend-mock = { path = "../../src/IntuiGUI/crates/intuigui-backend-mock" }
+intuigui-controller = { path = "../../src/IntuiGUI/crates/intuigui-controller" }
+intuigui-protocol = { path = "../../src/IntuiGUI/crates/intuigui-protocol" }
+intuicam-theme = { git = "https://github.com/niklasdathe/IntuiCAM", rev = "@INTUICAM_REV@" }
+egui = { version = "0.38", default-features = false }
+egui_kittest = { version = "0.38", features = ["wgpu"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+serde_json = "1"
