@@ -1,0 +1,42 @@
+name: links
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: tests of the check itself
+        run: python3 -m unittest discover -s tests
+      - name: linked versions are on main with green checks
+        run: python3 scripts/check_links.py pins
+      - name: README links and images load
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_links.py readme
+
+  report:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    concurrency: links-report
+    steps:
+      - uses: actions/checkout@v4
+      - name: list the linked versions that are behind
+        run: python3 scripts/check_links.py report --issue "$GITHUB_REPOSITORY"
