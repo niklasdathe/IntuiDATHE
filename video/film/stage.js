@@ -145,9 +145,12 @@ export class Stage {
   // part Z -> Z from the spindle nose: the controller's zero is 100 mm in front of the jaws
   toLathe(z) { return z + this.cut.g54 + 100 + this.info.jaw_z; }
 
+  // the turret station of a tool: its own, else (another tool set) one that holds the same kind
   station(tool) {
-    const op = this.operations.find(o => o.tool === tool), want = /part|groov/i.test(op?.kind ?? '') ? 'parting' : /thread/i.test(op?.kind ?? '') ? 'threading' : 'turning';
-    return Math.max(0, this.info.stations.findIndex(s => s?.kind === want));
+    const at = f => this.info.stations.findIndex(s => s && f(s)), own = at(s => s.t === tool);
+    if (own >= 0) return own;
+    const kind = this.operations.find(o => o.tool === tool)?.kind ?? '';
+    return Math.max(0, at(s => s.kind === (/part|groov/i.test(kind) ? 'parting' : /thread/i.test(kind) ? 'threading' : 'turning')));
   }
 
   // everything on the machine at `time` seconds of the run
@@ -229,7 +232,7 @@ export class Stage {
       this.pose(0); this.chips.count = 0; this.slides(55, 300, 2);
       this.g.lid.rotation.z = -smooth((k - 0.52) / 0.36) * 78 * Math.PI / 180 * (this.lidSign ?? 1);
       const a = mix(-0.62, 0.30, smooth(k)), d = mix(2700, 2250, smooth(k)), c = V(180, 60, 0);
-      this.set(V(c.x + Math.sin(a) * d, c.y + mix(420, 900, smooth((k - .3) / .6)), c.z + Math.cos(a) * d), c.add(V(-190, 20, 0)), 26);
+      this.set(V(c.x + Math.sin(a) * d, c.y + mix(420, 900, smooth((k - .3) / .6)), c.z + Math.cos(a) * d), c.add(V(-190, 45, 0)), 27);
       light(760, V(180, 0, 0));
     } else if (scene.view === 'scan') {
       this.turnBar(this.cut.operations.at(-1).from / this.cut.step | 0);

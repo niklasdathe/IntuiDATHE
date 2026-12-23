@@ -27,7 +27,7 @@ SRC, PART, SHOTS, LATHE, TOOLS, LOGS = (WORK / n for n in ("src", "part", "shots
 REPOS = ("IntuiCAM", "IntuiGUI", "IntuiLATHE", "IntuiSCAN", "linuxcnc-lathe-sim")
 
 # the job in the film
-MACHINE, TOOL_SET, MATERIAL = "intui-lathe", "paulimot-12mm-drills", "cuzn39pb3"
+MACHINE, TOOL_SET, MATERIAL = "intui-lathe", "intui-standard", "cuzn39pb3"
 INI = "configs/intui_lathe/intui_lathe_axis.ini"
 JAWS = 100.0        # mm the controller's Z zero lies in front of the chuck jaws' face
 GRIP = 50.0         # mm from the part's front face to the jaws
@@ -142,13 +142,13 @@ def part():
     cli = SRC / "IntuiCAM/target/release/intuicam"
     run(cli, "plan", step, *choice, "-o", ngc, "--tool-table", table, "--job", ngc.with_suffix(".intuijob"), log="part")
     run(recorder("IntuiCAM"), PART, step, MACHINE, TOOL_SET, MATERIAL, log="part")
-    bar = json.loads((PART / "part.json").read_text())["stock_radius"] * 2
     env = {"LD_LIBRARY_PATH": f"{linuxcnc()}/lib", "RTAPI_UID": os.environ.get("RTAPI_UID", "65534")}
+    # no --stock-diameter: the simulated spindle load is for steel C45 only, and would trip the drive
     run(python(), sim / "runner/run_sim.py", "--linuxcnc-dir", linuxcnc(), "--ini", sim / INI, "--ngc", ngc, "--tool-table", table,
-        "--g54-x", 0, "--g54-z", GRIP - JAWS, "--stock-diameter", bar, "--stock-length", 120, "--stock-front", 1,
+        "--g54-x", 0, "--g54-z", GRIP - JAWS,
         "--timeout", 400, "--result", PART / "run.json", "--trace", PART / "run.csv", log="part", env=env)
     # not verified (3) is allowed: the 3D collision check has no model of this lathe
-    run(cli, "verify", step, *choice, "--trace", PART / "run.csv", "--report", PART / "verify", log="part", ok=(0, 3))
+    run(cli, "verify", step, *choice, "--trace", PART / "run.csv", "--out", PART / "verify", log="part", ok=(0, 3))
     run(sys.executable, HERE / "assets/cut.py", PART / "run.csv", PART / "part.json", GRIP - JAWS, PART, ngc, log="part")
 
 

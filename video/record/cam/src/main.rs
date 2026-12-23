@@ -68,7 +68,7 @@ fn write_part(step: &Path, n: &Names, out: &Path) {
         material: n.material.clone(),
         ..Settings::for_new_part()
     });
-    job.set_part("part", model.merged());
+    job.set_part_with_faces("part", model.merged(), model.faces.clone());
     let profile = serde_json::to_value(&job.analysis().expect("analysis").profile).expect("profile");
     let finished = serde_json::to_value(&job.finished().expect("finished").profile).ok();
     let plan = job.plan().expect("plan").clone();

@@ -22,7 +22,7 @@
     {"id": "part-off", "kind": "lathe", "beats": 8, "view": "partoff", "op": "Parting off", "head": "Part off.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
     {"id": "pawn", "kind": "pawn", "beats": 12, "head": "From idea to part.", "sub": "On the simulated lathe, the pawn matches its model within {error} µm.", "tag": "Render"},
     {"id": "more", "kind": "cards", "beats": 16, "head": "And there is more.",
-     "cards": [["cam/thread", "Threads, chamfers and fits"], ["cam/setups", "Both ends, in two setups"], ["gui/change", "Change a scanned part without a drawing"], ["cam/machine", "Other lathes, in 3D"], ["gui/tools", "Touch off tools on screen"], ["cam/gcode", "G-code for LinuxCNC and Fanuc"]]},
+     "cards": [["cam/thread", "Threads, chamfers and fits"], ["cam/setups", "Both ends, in two setups"], ["gui/change", "Change a scanned part without a drawing"], ["cam/machine", "Other lathes, in 3D"], ["gui/tools", "Set all tools with test cuts"], ["cam/gcode", "G-code for LinuxCNC and Fanuc"]]},
     {"id": "end", "kind": "end", "beats": 12, "head": "Intui", "sub": "From idea to part.",
      "links": ["Try both apps in your browser", "niklasdathe.github.io/IntuiCAM", "niklasdathe.github.io/IntuiGUI"],
      "note": "Everything in this film is simulated or rendered. The lathe and the scanner have not been built yet."}
