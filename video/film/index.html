@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Intui film</title>
+<style>
+@font-face { font-family: Inter; src: url(/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2); font-weight: 100 900 }
+@font-face { font-family: InterExt; src: url(/node_modules/@fontsource-variable/inter/files/inter-greek-wght-normal.woff2); font-weight: 100 900 }
+@font-face { font-family: Caveat; src: url(/node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2); font-weight: 400 700 }
+* { margin: 0; box-sizing: border-box }
+body { width: 1920px; height: 1080px; overflow: hidden; background: #111418; color: #f3f1ec; font-family: Inter, InterExt, sans-serif }
+#stage, #stage > * { position: absolute; inset: 0 }
+#gl, #paper { width: 1920px; height: 1080px }
+#words { position: absolute; left: 96px; top: 58px; right: 96px }
+#head { font-size: 60px; font-weight: 700; letter-spacing: -0.022em; line-height: 1.1 }
+#sub { font-size: 29px; font-weight: 400; margin-top: 12px; color: #b9bcc0 }
+#words.low { top: auto; bottom: 84px }
+#words.ink { color: #2b2f36 } #words.ink #sub { color: #5d626a }
+#shade { position: absolute; inset: 0; background: linear-gradient(to top, #0c0f12d9, #0c0f1266 16%, #0c0f1200 36%) }
+#tag.top { bottom: auto; top: 84px }
+#tag { position: absolute; right: 96px; bottom: 40px; font-size: 22px; font-weight: 500; color: #c9ccd0; text-shadow: 0 1px 6px #000a }
+#window { position: absolute; left: 200px; top: 180px; width: 1520px; height: 855px; border-radius: 14px; overflow: hidden; background: #1b1b1b; box-shadow: 0 30px 90px #000a, 0 0 0 1px #ffffff1f }
+#window img, .card img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0 }
+#window svg { position: absolute; width: 34px; height: 34px; filter: drop-shadow(0 2px 3px #0009) }
+#ring { position: absolute; width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 4px solid #e0ac4a }
+#facts { position: absolute; left: 96px; top: 400px; font-size: 38px; font-weight: 600; line-height: 1 }
+#facts div { margin-bottom: 34px; padding-left: 22px; border-left: 5px solid #e0ac4a }
+#cards { position: absolute; left: 96px; top: 176px; width: 1728px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 36px }
+.card .pic { position: relative; height: 312px; border-radius: 10px; overflow: hidden; box-shadow: 0 14px 40px #0008, 0 0 0 1px #ffffff1f }
+.card p { font-size: 27px; font-weight: 500; margin-top: 14px }
+#end { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center }
+#end h1 { font-size: 190px; font-weight: 750; letter-spacing: -0.045em; line-height: 1 }
+#end h2 { font-size: 46px; font-weight: 500; color: #e0ac4a; margin: 14px 0 74px }
+#end p { font-size: 32px; line-height: 1.55 } #end p:first-of-type { color: #b9bcc0 }
+#end small { font-size: 24px; color: #b9bcc0; margin-top: 78px }
+</style>
+<div id="stage">
+  <canvas id="gl" width="1920" height="1080"></canvas>
+  <canvas id="paper" width="1920" height="1080"></canvas>
+  <div id="app"><div id="window"><img id="shot"><div id="ring"></div>
+    <svg id="hand" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1 4 7-3 1.5-4-7-5 5z" fill="#fff" stroke="#111" stroke-width="1.3"/></svg></div></div>
+  <div id="cards"></div>
+  <div id="end"></div>
+</div>
+<div id="shade"></div>
+<div id="facts"></div>
+<div id="words"><div id="head"></div><div id="sub"></div></div>
+<div id="tag"></div>
+<script type="importmap">{"imports": {"three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="film.js"></script>

@@ -1,0 +1,32 @@
+[
+  ["click", "Toolpaths"], ["run", 0.2], ["click if there", "Stop at problems"],
+
+  ["click", "Part"], ["run", 0.5],
+  ["begin", "part"], ["run", 0.3], ["drag", 600, 440, 230, -50, 1.8], ["run", 0.4], ["end"],
+
+  ["click", "Toolpaths"], ["move", 430, 640, 0.3],
+  ["begin", "material"], ["mark", "material", "Carbon steel C45"],
+  ["click", "Carbon steel C45"], ["run", 0.3], ["click", "Brass"], ["end"],
+  ["wait for the plan"],
+
+  ["begin", "plan"], ["mark", "operations", "Operations"], ["mark", "cycle", "Cycle time"], ["run", 0.4],
+  ["click", "2. "], ["run", 0.45], ["click", "3. "], ["run", 0.45], ["click", "5. "], ["run", 0.45], ["click", "6. "], ["run", 0.5], ["end"],
+
+  ["move", 640, 790, 0.3], ["key", "Plus"], ["key", "Plus"], ["key", "Plus"], ["key", "Home"],
+  ["begin", "simulate"], ["run", 0.3], ["key", "Space"], ["run", 7], ["end"], ["key", "Home"],
+
+  ["click", "G-code"], ["move", 640, 790, 0.3],
+  ["begin", "gcode"], ["run", 0.3], ["key", "Space"], ["run", 3.5], ["end"], ["key", "Home"],
+
+  ["click", "Scan"], ["move", 640, 790, 0.3],
+  ["begin", "scan"], ["run", 0.5], ["end"],
+
+  ["click", "Toolpaths"], ["click", "Sample 1"], ["wait for the plan"], ["click", "Part"], ["run", 0.5],
+  ["begin", "thread"], ["drag", 560, 460, 260, -70, 1.6], ["end"],
+  ["click", "Toolpaths"], ["wait", "Setup 2"],
+  ["begin", "setups"], ["run", 0.4], ["click", "Setup 2"], ["run", 1.2], ["end"],
+
+  ["click", "Sample 2"], ["wait for the plan"], ["click", "Intui lathe"], ["run", 0.3], ["click", "ModuLathe v2"], ["wait for the plan"],
+  ["click", "Setup 1"], ["click", "View: 2D"], ["wait", "from exact B-rep"], ["run", 0.5], ["move", 640, 790, 0.3], ["key", "Home"],
+  ["begin", "machine"], ["run", 0.2], ["key", "Space"], ["run", 5], ["end"]
+]

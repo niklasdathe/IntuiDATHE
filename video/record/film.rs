@@ -208,6 +208,55 @@ impl<S> Film<S> {
         }
     }
 
+    /// Runs the steps of a shot list (`shots/*.json`): `[verb, arguments...]`, with places in
+    /// points and times in seconds of film. `other` does the verbs only one app has.
+    pub fn play(&mut self, steps: &Value, other: &mut dyn FnMut(&mut Self, &str, &[Value])) {
+        for step in steps.as_array().expect("a list of steps") {
+            let step = step.as_array().expect("a step is [verb, arguments...]");
+            let (verb, a) = (step[0].as_str().expect("verb"), &step[1..]);
+            let text = |i: usize| a[i].as_str().unwrap_or_else(|| panic!("{step:?}: text expected"));
+            let num = |i: usize| a[i].as_f64().unwrap_or_else(|| panic!("{step:?}: number expected")) as f32;
+            match verb {
+                "begin" => self.begin(text(0)),
+                "end" => self.end(),
+                "run" => self.run(num(0)),
+                "click" => self.click(text(0)),
+                "click if there" => {
+                    if self.find(text(0)).is_some() {
+                        self.click(text(0));
+                    }
+                }
+                "mark" => self.mark(text(0), text(1)),
+                "move" => self.move_to(Pos2::new(num(0), num(1)), num(2)),
+                "drag" => {
+                    let from = Pos2::new(num(0), num(1));
+                    self.drag(from, egui::vec2(num(2), num(3)), num(4));
+                }
+                "type" => self.type_into(text(0), text(1)),
+                "key" => {
+                    // a key for the app, not for the control clicked last
+                    self.h.ctx.memory_mut(|m| {
+                        if let Some(id) = m.focused() {
+                            m.surrender_focus(id);
+                        }
+                    });
+                    let key = egui::Key::from_name(text(0)).expect("key name");
+                    self.h.key_press(key);
+                    self.frame();
+                }
+                "wait" => {
+                    let label = text(0);
+                    self.wait(label, 120, |h| h.query_all_by_label_contains(label).next().is_some());
+                }
+                "scroll to" => {
+                    self.h.query_all_by_label_contains(text(0)).next().expect("control").scroll_to_me();
+                    self.run(0.3);
+                }
+                _ => other(self, verb, a),
+            }
+        }
+    }
+
     /// Waits for the last frames to be on disk.
     pub fn finish(mut self) {
         self.save = None;

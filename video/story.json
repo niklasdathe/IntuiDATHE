@@ -1,0 +1,30 @@
+{
+  "title": "Intui, from idea to part",
+  "size": [1920, 1080],
+  "fps": 30,
+  "bpm": 108,
+  "scenes": [
+    {"id": "idea", "kind": "sketch", "beats": 12, "head": "It starts with an idea.", "look": "paper"},
+    {"id": "cad", "kind": "revolve", "beats": 12, "head": "Draw it.", "sub": "Any CAD program, saved as a STEP file."},
+    {"id": "part", "kind": "app", "beats": 6, "shot": "cam/part", "head": "Open it in IntuiCAM.", "zoom": [1.0, 1.06]},
+    {"id": "material", "kind": "app", "beats": 6, "shot": "cam/material", "head": "Pick a material.", "zoom": [1.0, 1.7], "at": [0.0, 0.12]},
+    {"id": "plan", "kind": "app", "beats": 12, "shot": "cam/plan", "head": "Every cut is planned for you.", "sub": "{operations} operations, {cycle} seconds.", "zoom": [1.0, 1.5], "at": [1.0, 0.1]},
+    {"id": "simulate", "kind": "app", "beats": 12, "shot": "cam/simulate", "head": "See it cut before it cuts.", "zoom": [1.15, 1.75], "at": [0.38, 0.45], "tag": "Simulation"},
+    {"id": "gcode", "kind": "app", "beats": 8, "shot": "cam/gcode", "head": "The program is read back and checked again.", "zoom": [1.0, 1.35], "at": [0.4, 0.3]},
+    {"id": "lathe", "kind": "lathe", "beats": 16, "head": "Meet the Intui lathe.", "view": "reveal", "tag": "Design render, not built yet",
+     "facts": ["{turret} tools in the turret", "{power} kW spindle motor", "{rpm} rpm"]},
+    {"id": "start", "kind": "app", "beats": 8, "shot": "gui/start", "head": "One button leads to the next.", "sub": "IntuiGUI, the screen at the machine.", "zoom": [1.0, 1.12], "at": [0.45, 0.0]},
+    {"id": "run", "kind": "app", "beats": 12, "shot": "gui/run", "head": "Press Run.", "sub": "The program runs on LinuxCNC, on a simulated Intui lathe.", "zoom": [1.0, 1.3], "at": [0.55, 0.4], "tag": "Simulation"},
+    {"id": "rough", "kind": "lathe", "beats": 10, "view": "rough", "op": "Rough turning", "head": "Rough.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
+    {"id": "finish", "kind": "lathe", "beats": 10, "view": "finish", "op": "Finish turning", "head": "Finish.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
+    {"id": "scan", "kind": "lathe", "beats": 12, "view": "scan", "head": "Then the lathe measures its own work.", "sub": "IntuiSCAN, an optical scanner on the slide.", "tag": "Design render, not built yet"},
+    {"id": "compare", "kind": "app", "beats": 8, "shot": "cam/scan", "head": "Measured against the plan.", "zoom": [1.1, 1.75], "at": [0.42, 0.25], "tag": "Simulated scan"},
+    {"id": "part-off", "kind": "lathe", "beats": 8, "view": "partoff", "op": "Parting off", "head": "Part off.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
+    {"id": "pawn", "kind": "pawn", "beats": 12, "head": "From idea to part.", "sub": "On the simulated lathe, the pawn matches its model within {error} µm.", "tag": "Render"},
+    {"id": "more", "kind": "cards", "beats": 16, "head": "And there is more.",
+     "cards": [["cam/thread", "Threads, chamfers and fits"], ["cam/setups", "Both ends, in two setups"], ["gui/change", "Change a scanned part without a drawing"], ["cam/machine", "Other lathes, in 3D"], ["gui/tools", "Touch off tools on screen"], ["cam/gcode", "G-code for LinuxCNC and Fanuc"]]},
+    {"id": "end", "kind": "end", "beats": 12, "head": "Intui", "sub": "From idea to part.",
+     "links": ["Try both apps in your browser", "niklasdathe.github.io/IntuiCAM", "niklasdathe.github.io/IntuiGUI"],
+     "note": "Everything in this film is simulated or rendered. The lathe and the scanner have not been built yet."}
+  ]
+}
