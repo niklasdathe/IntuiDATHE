@@ -84,7 +84,7 @@ function show(name) { for (const l of layers) $(l).style.display = l === name ? 
 window.length = at;
 window.scenes = story.scenes.map(s => ({ id: s.id, from: s.from, s: s.s }));
 window.draw = async time => {
-  const i = Math.max(0, story.scenes.findLastIndex(s => s.from <= time + 1e-6)), s = story.scenes[i], t = time - s.from;
+  const i = Math.max(0, story.scenes.findLastIndex(s => s.from <= time + 1e-6)), s = story.scenes[i], t = Math.max(0, time - s.from);
   $('facts').hidden = true;
   await kinds[s.kind](s, t);
   // pictures of the same kind of scene are cut, all others fade through the background

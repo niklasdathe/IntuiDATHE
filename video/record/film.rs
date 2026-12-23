@@ -121,11 +121,14 @@ impl<S> Film<S> {
         }
     }
 
-    /// Where the control is that is called `label`, else the first whose label contains it,
+    /// Where the control in view is that is called `label`, else one out of view, else the first whose label contains it,
     /// else the first that shows it as its value (a list without a name of its own).
     pub fn find(&self, label: &str) -> Option<Rect> {
-        let exact = self.h.query_all_by_label(label).next().map(|n| n.rect());
-        exact
+        let view = self.h.ctx.content_rect();
+        let named: Vec<Rect> = self.h.query_all_by_label(label).map(|n| n.rect()).collect();
+        let seen = named.iter().find(|r| view.contains(r.center()));
+        seen.or(named.first())
+            .copied()
             .or_else(|| self.h.query_all_by_label_contains(label).next().map(|n| n.rect()))
             .or_else(|| {
                 let shows = By::new().predicate(|n| n.value().is_some_and(|v| v.contains(label)));

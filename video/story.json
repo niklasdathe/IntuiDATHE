@@ -10,7 +10,7 @@
     {"id": "material", "kind": "app", "beats": 6, "shot": "cam/material", "head": "Pick a material.", "zoom": [1.0, 1.7], "at": [0.0, 0.12]},
     {"id": "plan", "kind": "app", "beats": 12, "shot": "cam/plan", "head": "Every cut is planned for you.", "sub": "{operations} operations, {cycle} seconds.", "zoom": [1.0, 1.5], "at": [1.0, 0.1]},
     {"id": "simulate", "kind": "app", "beats": 12, "shot": "cam/simulate", "head": "See it cut before it cuts.", "zoom": [1.15, 1.75], "at": [0.38, 0.45], "tag": "Simulation"},
-    {"id": "gcode", "kind": "app", "beats": 8, "shot": "cam/gcode", "head": "The program is read back and checked again.", "zoom": [1.0, 1.35], "at": [0.4, 0.3]},
+    {"id": "gcode", "kind": "app", "beats": 8, "shot": "cam/gcode", "head": "The program is read back and checked again.", "zoom": [1.0, 1.4], "at": [0.42, 0.5]},
     {"id": "lathe", "kind": "lathe", "beats": 16, "head": "Meet the Intui lathe.", "view": "reveal", "tag": "Design render, not built yet",
      "facts": ["{turret} tools in the turret", "{power} kW spindle motor", "{rpm} rpm"]},
     {"id": "start", "kind": "app", "beats": 8, "shot": "gui/start", "head": "One button leads to the next.", "sub": "IntuiGUI, the screen at the machine.", "zoom": [1.0, 1.12], "at": [0.45, 0.0]},
