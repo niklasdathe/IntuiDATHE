@@ -1,0 +1,11 @@
+{
+  "commands": [
+    {"command": "sketch.create", "params": {"name": "half", "plane": {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 0, 1]}}},
+    {"command": "sketch.line", "params": {"points": [[2.5, 0], [0, 0], [0, -42], [12, -42], [12, -33], [9, -33], [9, -29]]}},
+    {"command": "sketch.arc.three_point", "params": {"start": [9, -29], "through": [5.861, -23.075], "end": [4.8, -16.454]}},
+    {"command": "sketch.line", "params": {"points": [[4.8, -16.454], [4.8, -13.7572], [6.4952, -10.8211]]}},
+    {"command": "sketch.arc.three_point", "params": {"start": [6.4952, -10.8211], "through": [7.0484, -4.5082], "end": [2.5, 0]}},
+    {"command": "sketch.finish", "params": {}},
+    {"command": "solid.revolve", "params": {"sketch": "half", "body_name": "pawn", "operation": "new", "axis": {"origin": [0, 0, 0], "dir": [0, 0, 1]}}}
+  ]
+}

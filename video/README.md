@@ -1,0 +1,59 @@
+# The Intui film
+
+One and a half minutes from an idea to a finished part: a chess pawn is drawn, planned in
+IntuiCAM, run from IntuiGUI on LinuxCNC, turned on the Intui lathe, measured by IntuiSCAN and
+parted off. Made anew from the current state of every repository with one command:
+
+```
+python3 make.py
+```
+
+The film lands in `out/intui-film.mp4` (1920 × 1080, 30 pictures a second). The first run also
+builds LinuxCNC and takes well over an hour on four cores; later runs reuse what is built.
+
+## What is real in it, and what is not
+
+Neither the lathe nor the scanner has been built, so there is no camera footage. The film says so
+on each picture and at its end.
+
+| In the film | Where it comes from |
+|---|---|
+| IntuiCAM, IntuiGUI | the apps themselves, clicked through and recorded picture by picture |
+| Program, tool changes, slides | the program IntuiCAM posts, run by LinuxCNC on `linuxcnc-lathe-sim`'s Intui lathe, recorded at the servo rate |
+| The part getting its shape | the tools' outlines moved along that recording; `make.py` stops if the result is not the planned part |
+| The lathe | IntuiLATHE's own CAD scripts, built with SolidCraft |
+| The scan | IntuiSCAN's simulated optics and sensor in front of its real evaluation |
+| "within … µm" | `intuicam verify`, comparing the recorded run with the model |
+| Music | synthesised by `film/music.py` |
+| Pawn drawing, chips, chessboard, spindle speed | drawn for the film; the chuck turns slower than it would, so that it can be seen |
+
+## Changing it
+
+| To change | Edit |
+|---|---|
+| Scenes, their order and length, titles | `story.json` (lengths in beats of the music) |
+| What is clicked in the apps | `shots/*.json`: `[verb, arguments…]`, controls by the name on the screen |
+| The part | `assets/pawn.json`, a SolidCraft script |
+| Machine, tools, material | the constants at the top of `make.py` |
+| Cameras and light | `film/stage.js` |
+
+When a button is renamed, the recorder stops and names the one it could not find. Then:
+
+```
+python3 make.py --list          # the steps
+python3 make.py --from record   # record the apps again, then render
+python3 make.py --only film     # titles, cameras or music only
+node film/render.js . work/still 60   # one picture, at 60 s
+```
+
+Logs are in `work/logs/`, the versions used in `work/versions.json`. To film local changes, put
+a link to your checkout into `work/src/` (for instance `work/src/IntuiCAM`); `make.py` then
+leaves it as it is.
+
+## What has to be installed
+
+Linux with Python 3 (`numpy`, `scipy`, `pyyaml`, `shapely`), Rust, Node.js with Playwright's
+Chromium, ffmpeg, a Vulkan driver (Mesa's software one will do) and LinuxCNC's build packages, as
+listed in `linuxcnc-lathe-sim/.github/workflows/ci.yml`. LinuxCNC and SolidCraft are fetched into
+`work/tools`. To use your own, set `LINUXCNC_DIR`, `LINUXCNC_PYTHON` (the Python it was built
+with) or `SOLIDCRAFT_CLI`.

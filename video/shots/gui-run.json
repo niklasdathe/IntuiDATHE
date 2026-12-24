@@ -1,0 +1,14 @@
+[
+  ["begin", "start"], ["run", 0.4],
+  ["mark", "first", "Reset emergency stop"], ["click", "Reset emergency stop"], ["wait", "Switch on"], ["run", 0.3],
+  ["click", "Switch on"], ["wait", "Home all axes"], ["run", 0.3],
+  ["click", "Home all axes"], ["wait", "Ready"], ["run", 1], ["end"],
+  ["command", "G10 L2 P1 X0 Z@G54_Z@"],
+
+  ["begin", "run"], ["click", "Program"], ["run", 0.2], ["click", "pawn.ngc"], ["run", 0.7],
+  ["mark", "run", "Run program"], ["click", "Run program"], ["until the program ends", 10], ["run", 0.8], ["end"],
+
+  ["begin", "tools"], ["click", "Tools"], ["run", 0.6], ["click", "Set all"], ["run", 1.5], ["end"],
+  ["click", "3D twin"], ["run", 1],
+  ["begin", "twin"], ["run", 1], ["end"]
+]

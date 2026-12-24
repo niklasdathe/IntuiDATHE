@@ -16,6 +16,11 @@ together as git submodules; the work happens in each of them.
 [IntuiGUI demo](https://niklasdathe.github.io/IntuiGUI/), which drives a stand-in lathe
 (IntuiGUI's mock controller), not LinuxCNC or a machine.
 
+**The film:** [`video/`](video/README.md) makes a short film of the whole way from idea to part
+from the current state of every repository, with one command.
+
+![Pictures from the film: all simulated or rendered](docs/images/issues/22/film.jpg)
+
 ## How the pieces fit
 
 ```mermaid

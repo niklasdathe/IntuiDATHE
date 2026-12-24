@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Makes the Intui film from the apps, the lathe and the scanner as they are now.
+
+    python3 make.py                  everything, from today's main branches
+    python3 make.py --from record    this step and all after it
+    python3 make.py --only film      this step alone
+    python3 make.py --list           the steps
+
+What the film says and shows is in story.json (scenes), shots/ (what is clicked in the apps) and
+assets/pawn.json (the part). Everything made on the way lands in work/, the film in out/.
+See README.md for what has to be installed.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WORK, OUT = HERE / "work", HERE / "out"
+SRC, PART, SHOTS, LATHE, TOOLS, LOGS = (WORK / n for n in ("src", "part", "shots", "lathe", "tools", "logs"))
+REPOS = ("IntuiCAM", "IntuiGUI", "IntuiLATHE", "IntuiSCAN", "linuxcnc-lathe-sim")
+
+# the job in the film
+MACHINE, TOOL_SET, MATERIAL = "intui-lathe", "intui-standard", "cuzn39pb3"
+INI = "configs/intui_lathe/intui_lathe_axis.ini"
+JAWS = 100.0        # mm the controller's Z zero lies in front of the chuck jaws' face
+GRIP = 50.0         # mm from the part's front face to the jaws
+SOLIDCRAFT = "0.69.0"
+LINUXCNC = "f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f"   # what linuxcnc-lathe-sim tests with
+
+
+def run(*cmd, log=None, cwd=None, env=None, ok=(0,)):
+    """One program, its output in work/logs/<log>.log; stops the film when it fails."""
+    LOGS.mkdir(parents=True, exist_ok=True)
+    path = LOGS / f"{log or Path(str(cmd[0])).name}.log"
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"\n$ {' '.join(map(str, cmd))}\n")
+        f.flush()
+        code = subprocess.run([str(c) for c in cmd], cwd=cwd, env={**os.environ, **(env or {})}, stdout=f, stderr=f).returncode
+    if code not in ok:
+        tail = "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[-25:])
+        raise SystemExit(f"{Path(str(cmd[0])).name} failed with {code}, see {path}\n{tail}")
+    return code
+
+
+def together(*jobs):
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        for j in [pool.submit(j) for j in jobs]:
+            j.result()
+
+
+def fresh(folder):
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    return folder
+
+
+def linuxcnc():
+    return Path(os.environ.get("LINUXCNC_DIR", TOOLS / "linuxcnc"))
+
+
+def solidcraft():
+    return Path(os.environ.get("SOLIDCRAFT_CLI", TOOLS / "solidcraft/squashfs-root/usr/bin/solidcraft-cli"))
+
+
+def python():
+    """The Python LinuxCNC was built with: its modules only load there."""
+    return os.environ.get("LINUXCNC_PYTHON", "/usr/bin/python3")
+
+
+def recorder(name):
+    return SRC / name / "target/release" / f"film-{name.lower()}"
+
+
+# ---- the steps -----------------------------------------------------------------------------
+def fetch():
+    """today's main of every repository, into work/src"""
+    SRC.mkdir(parents=True, exist_ok=True)
+    versions = {}
+    for r in REPOS:
+        d = SRC / r
+        if d.is_symlink():
+            print(f"    {r}: your own checkout, left as it is")
+        else:
+            if not d.exists():
+                run("git", "clone", "--filter=blob:none", f"https://github.com/niklasdathe/{r}", d, log="fetch")
+            run("git", "fetch", "origin", "main", cwd=d, log="fetch")
+            run("git", "checkout", "--detach", "origin/main", cwd=d, log="fetch")
+        versions[r] = subprocess.run(["git", "rev-parse", "HEAD"], cwd=d, capture_output=True, text=True, check=True).stdout.strip()
+    (WORK / "versions.json").write_text(json.dumps(versions, indent=1))
+
+
+def build():
+    """the recorders, IntuiSCAN, and once LinuxCNC and SolidCraft"""
+    if not solidcraft().exists():
+        d = fresh(TOOLS / "solidcraft")
+        image = d / "solidcraft.AppImage"
+        name = f"SolidCraft-{SOLIDCRAFT}-linux-x86_64.AppImage"
+        run("curl", "-fL", "-o", image, f"https://github.com/tangency-labs/solidcraft/releases/download/v{SOLIDCRAFT}/{name}", log="solidcraft")
+        image.chmod(0o755)
+        run(image, "--appimage-extract", cwd=d, log="solidcraft")
+    if not (linuxcnc() / "bin/rtapi_app").exists():
+        d = fresh(linuxcnc())
+        run("git", "init", d, log="linuxcnc")
+        run("git", "fetch", "--depth", "1", "https://github.com/LinuxCNC/linuxcnc.git", LINUXCNC, cwd=d, log="linuxcnc")
+        run("git", "checkout", "FETCH_HEAD", cwd=d, log="linuxcnc")
+        env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "PYTHON": python()}
+        run("./autogen.sh", cwd=d / "src", log="linuxcnc", env=env)
+        run("./configure", f"--with-python={python()}", "--with-realtime=uspace", "--disable-gtk", "--disable-gui", "--without-libusb-1.0",
+            "--disable-check-runtime-deps", "--disable-build-documentation", cwd=d / "src", log="linuxcnc", env=env)
+        run("make", f"-j{os.cpu_count()}", cwd=d / "src", log="linuxcnc", env=env)
+    if not (HERE / "node_modules").exists():
+        run("npm", "ci", cwd=HERE, log="npm")
+
+    # the recorders start from the apps' own lock files: the same packages the apps ship with
+    record = fresh(WORK / "record")
+    shutil.copytree(HERE / "record", record, dirs_exist_ok=True)
+    for app, folder in (("IntuiCAM", "cam"), ("IntuiGUI", "gui")):
+        shutil.copy(SRC / app / "Cargo.lock", record / folder)
+    pin = re.search(r'intuicam-theme.*rev = "(\w+)"', (SRC / "IntuiGUI/Cargo.toml").read_text())
+    toml = record / "gui/Cargo.toml"
+    toml.write_text(toml.read_text().replace("@INTUICAM_REV@", pin[1]))
+    for folder, app in (("cam", "IntuiCAM"), ("gui", "IntuiGUI")):
+        run("cargo", "build", "--release", cwd=record / folder, log="build", env={"CARGO_TARGET_DIR": str(SRC / app / "target")})
+    run("cargo", "build", "--release", "-p", "intuicam-cli", cwd=SRC / "IntuiCAM", log="build")
+    run("cargo", "build", "--release", cwd=SRC / "IntuiSCAN", log="build")
+
+
+def part():
+    """the part in CAD, its program from IntuiCAM, and the run on LinuxCNC"""
+    fresh(PART)
+    sim, step, ngc, table = SRC / "linuxcnc-lathe-sim", PART / "pawn.step", PART / "programs/pawn.ngc", PART / "pawn.tbl"
+    ngc.parent.mkdir()
+    run(solidcraft(), "run", HERE / "assets/pawn.json", "--out", step, log="part")
+    choice = ("--machine", MACHINE, "--tools", TOOL_SET, "--material", MATERIAL)
+    cli = SRC / "IntuiCAM/target/release/intuicam"
+    run(cli, "plan", step, *choice, "-o", ngc, "--tool-table", table, "--job", ngc.with_suffix(".intuijob"), log="part")
+    run(recorder("IntuiCAM"), PART, step, MACHINE, TOOL_SET, MATERIAL, log="part")
+    env = {"LD_LIBRARY_PATH": f"{linuxcnc()}/lib", "RTAPI_UID": os.environ.get("RTAPI_UID", "65534")}
+    # no --stock-diameter: the simulated spindle load is for steel C45 only, and would trip the drive
+    run(python(), sim / "runner/run_sim.py", "--linuxcnc-dir", linuxcnc(), "--ini", sim / INI, "--ngc", ngc, "--tool-table", table,
+        "--g54-x", 0, "--g54-z", GRIP - JAWS,
+        "--timeout", 400, "--result", PART / "run.json", "--trace", PART / "run.csv", log="part", env=env)
+    # not verified (3) is allowed: the 3D collision check has no model of this lathe
+    run(cli, "verify", step, *choice, "--trace", PART / "run.csv", "--out", PART / "verify", log="part", ok=(0, 3))
+    run(sys.executable, HERE / "assets/cut.py", PART / "run.csv", PART / "part.json", GRIP - JAWS, PART, ngc, log="part")
+
+
+def lathe():
+    """the lathe from its CAD, and a simulated scan of the part"""
+    bar = json.loads((PART / "part.json").read_text())["stock_radius"]
+    together(
+        lambda: run(sys.executable, HERE / "assets/export_lathe.py", SRC / "IntuiLATHE", LATHE, bar, log="lathe", env={"SOLIDCRAFT_CLI": str(solidcraft())}),
+        lambda: run(sys.executable, HERE / "assets/scan_part.py", PART / "part.json", PART / "scan.json", SRC / "IntuiCAM", cwd=SRC / "IntuiSCAN", log="scan"))
+
+
+def record():
+    """the apps at work, clicked through by shots/*.json"""
+    fresh(SHOTS)
+    home = {"HOME": str(fresh(WORK / "home")), "XDG_DATA_HOME": str(WORK / "home")}
+    sim = SRC / "linuxcnc-lathe-sim"
+    run(recorder("IntuiCAM"), SHOTS / "cam", PART / "pawn.step", MACHINE, TOOL_SET, MATERIAL, PART / "scan.json", HERE / "shots/cam.json",
+        log="record", env={**home, "LINUXCNC_LATHE_SIM_DIR": str(sim)})
+    shots = PART / "gui-run.json"
+    shots.write_text((HERE / "shots/gui-run.json").read_text().replace("@G54_Z@", str(GRIP - JAWS)))
+    gui = recorder("IntuiGUI")
+    run(python(), HERE / "assets/with_linuxcnc.py", sim, sim / INI, PART / "pawn.tbl", WORK / "linuxcnc",
+        gui, "linuxcnc", SHOTS / "gui", PART / "programs", shots, log="record", env={"LINUXCNC_DIR": str(linuxcnc()), **home})
+    # a copy: IntuiGUI writes the changes made to a scan beside it
+    scans = WORK / "scans"
+    shutil.rmtree(scans, ignore_errors=True)
+    shutil.copytree(SRC / "IntuiGUI/crates/intuigui-app/tests/programs/scans", scans, ignore=shutil.ignore_patterns("*.changes.json"))
+    run(gui, "mock", SHOTS / "gui", scans, HERE / "shots/gui-scan.json", log="record", env=home)
+
+
+def facts():
+    """the numbers in the titles, read from the results"""
+    p, report = json.loads((PART / "part.json").read_text()), json.loads((PART / "verify/report.json").read_text())
+    for stage in report["stages"]:
+        if stage["id"] in ("run", "part") and stage["verdict"] != "proven":
+            raise SystemExit(f"the film says the pawn matches its model, but the check says {stage}")
+    machine = p["machine"]
+    (WORK / "facts.json").write_text(json.dumps({
+        "operations": len(p["operations"]),
+        "cycle": round(p["cycle_time_s"]),
+        "turret": machine["stations"], "power": machine["power_kw"], "rpm": round(machine["max_rpm"]),
+        # the largest deviation of the turned faces, away from the edges, rounded up
+        "error": int(max(abs(f["core"][k]) for f in report["faces"] if f.get("core") for k in ("min_mm", "max_mm")) * 1000 + 0.999),
+    }, indent=1))
+
+
+def film():
+    """every picture of the film, the music, and the finished video"""
+    facts()
+    story = json.loads((HERE / "story.json").read_text())
+    frames = fresh(WORK / "frames")
+    OUT.mkdir(exist_ok=True)
+    together(lambda: run("node", HERE / "film/render.js", HERE, frames, log="film"),
+             lambda: run(sys.executable, HERE / "film/music.py", HERE / "story.json", WORK / "music.wav", log="music"))
+    run("ffmpeg", "-y", "-framerate", story["fps"], "-i", frames / "%05d.jpg", "-i", WORK / "music.wav", "-c:v", "libx264", "-preset", "slow", "-crf", 19,
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", OUT / "intui-film.mp4", log="film")
+    print(f"    {OUT / 'intui-film.mp4'}")
+
+
+STEPS = (fetch, build, part, lathe, record, film)
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    names = [s.__name__ for s in STEPS]
+    a.add_argument("--from", dest="start", choices=names, default=names[0])
+    a.add_argument("--only", choices=names)
+    a.add_argument("--list", action="store_true")
+    o = a.parse_args()
+    if o.list:
+        for s in STEPS:
+            print(f"{s.__name__:8} {s.__doc__}")
+        return
+    need = [c for c in ("git", "cargo", "node", "npm", "ffmpeg") if not shutil.which(c)]
+    if need:
+        raise SystemExit(f"not installed: {', '.join(need)} (see README.md)")
+    for s in STEPS if not o.only else [s for s in STEPS if s.__name__ == o.only]:
+        if not o.only and names.index(s.__name__) < names.index(o.start):
+            continue
+        t = time.time()
+        print(f"{s.__name__}: {s.__doc__}", flush=True)
+        s()
+        print(f"    done in {time.time() - t:.0f} s", flush=True)
+
+
+main()
