@@ -149,6 +149,11 @@ IntuiCAM, IntuiGUI and IntuiSCAN are separate Cargo workspaces and each is built
 directory; there is no top-level workspace. IntuiLATHE is Python and CAD only. The
 submodules are pinned to their `main` commits and bumped together.
 
+The `links` workflow checks on every pull request that each pin is a `main` commit with green
+checks and that the links and images on this page load. Once a day it also lists the pins that are
+behind in one open issue. To see the same list locally, run
+`python3 scripts/check_links.py report`.
+
 ## Licence
 
 Proprietary, all rights reserved: see [`LICENSE`](LICENSE). No permission is given to use,
