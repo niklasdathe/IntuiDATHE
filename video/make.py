@@ -175,7 +175,7 @@ def record():
     # a copy: IntuiGUI writes the changes made to a scan beside it
     scans = WORK / "scans"
     shutil.rmtree(scans, ignore_errors=True)
-    shutil.copytree(SRC / "IntuiGUI/crates/intuigui-app/tests/programs/scans", scans)
+    shutil.copytree(SRC / "IntuiGUI/crates/intuigui-app/tests/programs/scans", scans, ignore=shutil.ignore_patterns("*.changes.json"))
     run(gui, "mock", SHOTS / "gui", scans, HERE / "shots/gui-scan.json", log="record", env=home)
 
 
@@ -189,7 +189,7 @@ def facts():
     (WORK / "facts.json").write_text(json.dumps({
         "operations": len(p["operations"]),
         "cycle": round(p["cycle_time_s"]),
-        "turret": machine["stations"], "power": machine["power_kw"], "rpm": machine["max_rpm"],
+        "turret": machine["stations"], "power": machine["power_kw"], "rpm": round(machine["max_rpm"]),
         # the largest deviation of the turned faces, away from the edges, rounded up
         "error": int(max(abs(f["core"][k]) for f in report["faces"] if f.get("core") for k in ("min_mm", "max_mm")) * 1000 + 0.999),
     }, indent=1))

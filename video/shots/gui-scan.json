@@ -3,11 +3,11 @@
   ["type", "Front face to jaws", "50"], ["click if there", "Done"],
   ["type", "In the jaws", "25"], ["click if there", "Done"],
   ["click", "Material"], ["run", 0.2], ["scroll to", "Carbon steel C45"], ["click", "Carbon steel C45"],
-  ["click", "Held like this"], ["run", 0.3],
+  ["click", "Solid"], ["click", "Held like this"], ["run", 0.3],
 
   ["begin", "change"], ["run", 0.3], ["click", "Diameter Ø20.0"], ["run", 0.2],
   ["type", "New diameter", "19.6"], ["click if there", "Done"], ["click", "Change it"], ["run", 0.4],
-  ["click", "Diameter Ø19."], ["click", "Add a groove"],
+  ["click", "Diameter Ø19."], ["click", "Groove"],
   ["type", "From the front", "8"], ["click if there", "Done"],
   ["type", "Width", "4"], ["click if there", "Done"],
   ["type", "Down to Ø", "16"], ["click if there", "Done"],

@@ -96,7 +96,7 @@ def main():
     # the poses are only compared by their boxes, so coarser (1 mm and SolidCraft 0.69 hangs), and of what is replaced only the disc
     pose_of = lambda k: (kept[k] + [p for p in scenes[k] if p[0] == "turret_disc"], 0.3)
     jobs = {"pose_cut": ([closed, *kept[CUT]], 0.08), "pose_ref": pose_of(CUT), "pose_z": pose_of(DZ), "pose_x": pose_of(DX), "turret": (turret, 0.06)}
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(2) as pool:      # SolidCraft takes several GB for each
         got = dict(zip(jobs, pool.map(lambda j: build(j[0], *j[1]), jobs.items())))
     ref = got["pose_ref"]
 

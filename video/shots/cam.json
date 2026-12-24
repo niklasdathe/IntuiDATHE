@@ -1,6 +1,7 @@
 [
   ["click", "Toolpaths"], ["run", 0.2], ["click if there", "Stop at problems"],
 
+  ["click", "Paulimot 12 mm set"], ["run", 0.3], ["click", "Intui standard set"], ["wait for the plan"],
   ["click", "Part"], ["run", 0.5],
   ["begin", "part"], ["run", 0.3], ["drag", 600, 440, 230, -50, 1.8], ["run", 0.4], ["end"],
 
@@ -10,7 +11,7 @@
   ["wait for the plan"],
 
   ["begin", "plan"], ["mark", "operations", "Operations"], ["mark", "cycle", "Cycle time"], ["run", 0.4],
-  ["click", "2. "], ["run", 0.45], ["click", "3. "], ["run", 0.45], ["click", "5. "], ["run", 0.45], ["click", "6. "], ["run", 0.5], ["end"],
+  ["click", "2. "], ["run", 0.45], ["click", "4. "], ["run", 0.45], ["click", "5. "], ["run", 0.5], ["end"],
 
   ["move", 640, 790, 0.3], ["key", "Plus"], ["key", "Plus"], ["key", "Plus"], ["key", "Home"],
   ["begin", "simulate"], ["run", 0.3], ["key", "Space"], ["run", 7], ["end"], ["key", "Home"],

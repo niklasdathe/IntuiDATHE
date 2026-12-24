@@ -3,7 +3,7 @@
     python3 with_linuxcnc.py <linuxcnc-lathe-sim> <config .ini> <tool.tbl> <work dir> command...
 
 LinuxCNC listens on linuxcncrsh's port 5007, as on a machine set up for IntuiGUI. Needs
-LINUXCNC_DIR, a built LinuxCNC tree.
+LINUXCNC_DIR, a built LinuxCNC tree, and to run under the Python it was built with.
 """
 import os
 import shutil
@@ -31,8 +31,12 @@ if listening():
 work.mkdir(parents=True, exist_ok=True)
 shutil.copy(table, work / "tool.tbl")
 (work / "m.var").write_text("")
+# LinuxCNC's scripts call python3, which has to be the Python this runs under
+(work / "bin").mkdir(exist_ok=True)
+(work / "bin/python3").unlink(missing_ok=True)
+(work / "bin/python3").symlink_to(sys.executable)
 run_headless.stage_headless_ini(str(ini), str(work / "m.ini"), display_cmd="linuxcncrsh", param_file=str(work / "m.var"), tool_table=str(work / "tool.tbl"))
-env = {**os.environ, "PATH": f"{lcnc}/bin:{lcnc}/scripts:{os.environ['PATH']}", "LD_LIBRARY_PATH": f"{lcnc}/lib", "PYTHONPATH": f"{lcnc}/lib/python"}
+env = {**os.environ, "PATH": f"{work}/bin:{lcnc}/bin:{lcnc}/scripts:{os.environ['PATH']}", "LD_LIBRARY_PATH": f"{lcnc}/lib", "PYTHONPATH": f"{lcnc}/lib/python"}
 env.setdefault("RTAPI_UID", "65534")
 env.pop("DISPLAY", None)
 with open(work / "linuxcnc.log", "w") as log:
