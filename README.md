@@ -54,20 +54,22 @@ flowchart LR
    the program reader (`intuicam-nc`) and the job pipeline. The screens talk only to a
    controller-neutral `Controller` trait (`intuigui-controller`, with the
    `intuigui-protocol` types), so LinuxCNC is one backend and a future Rust or serial
-   controller plugs in without touching the screens. Today the protocol, the trait, the
-   LinuxCNC backend (tested live against LinuxCNC's own status and linuxcnc-grpc) and a
-   mock backend exist, with a conformance suite whose expected states were recorded from
-   LinuxCNC, plus prototypes of a machine, a program and a messages page; the screens
-   follow the usability work in its
+   controller plugs in without touching the screens. The LinuxCNC backend is tested live
+   against LinuxCNC's own status and linuxcnc-grpc, and the mock backend must pass the same
+   conformance suite, whose expected states were recorded from LinuxCNC. At the screen you
+   can run a program, have IntuiCAM plan a STEP part, build a program from short forms
+   (turning, drilling, threading), change a scanned part and set the tools. The pages are
+   prototypes for the usability tests; the plan is in its
    [roadmap](https://github.com/niklasdathe/IntuiGUI/blob/main/docs/roadmap.md).
 3. **Controller: LinuxCNC, or its simulation.** The LinuxCNC backend
    (`intuigui-backend-linuxcnc`) runs LinuxCNC as a separate program and speaks its
    documented `linuxcncrsh` protocol and `halcmd`; it never links LinuxCNC's GPL
    libraries. **[linuxcnc-lathe-sim](https://github.com/niklasdathe/linuxcnc-lathe-sim)**
-   provides the virtual lathes that stand in for the real one: ModuLathe v2 (the default
-   machine), a 6-station turret desktop lathe, a bench lathe and a generic Fanuc-style
-   lathe, each with headless, AXIS, QtDragon and Gmoccapy configs and, for the first two,
-   a Vismach 3D model. IntuiCAM's CI runs its posted programs on these machines and
+   provides the virtual lathes that stand in for the real one: the Intui lathe with its own
+   3D model, eight-station turret, tool set and estimated spindle load, ModuLathe v2, a
+   6-station turret desktop lathe, a bench lathe and a generic Fanuc-style lathe. Each has
+   headless, AXIS, QtDragon and Gmoccapy configs, the first three also a Vismach 3D
+   model. IntuiCAM's CI runs its posted programs on these machines and
    compares the cut part with the model (closed loop); IntuiGUI's controller conformance suite
    records its expected states on the same machines.
 4. **Measurement: [IntuiSCAN](https://github.com/niklasdathe/IntuiSCAN)** is an optical
@@ -77,9 +79,10 @@ flowchart LR
    calibration, profile output), the CAD and the parts list. It is designed and simulated
    only: nothing has been built or measured. Its runtime writes the measured profile in a
    [documented format](https://github.com/niklasdathe/IntuiSCAN/blob/main/docs/formats/edges-v1.md)
-   (`profile-v1.json`). IntuiCAM's `compare-scan` command
+   (`profile-v1.json`). IntuiCAM
    [reads it and judges the outside diameters](https://github.com/niklasdathe/IntuiCAM/blob/main/docs/scan-profile.md)
-   against their tolerances, so far on simulated scans only.
+   against their tolerances, writes a measurement report, and can plan changes to an
+   existing part from its scan alone. All of that has run on simulated scans only.
 5. **Machine: [IntuiLATHE](https://github.com/niklasdathe/IntuiLATHE)** is the mechanical
    design of the lathe this toolchain is meant for: an enclosed 45° slant-bed desktop lathe
    with a 100 mm chuck, an 8-station turret, a tailstock, flood coolant and room for the
@@ -89,26 +92,27 @@ flowchart LR
    which its [design page](https://github.com/niklasdathe/IntuiLATHE/blob/main/mechanics/design/README.md)
    lists.
 
-The machine profiles match key by key: the IntuiCAM profile ids (`modulathe-v2`,
-`haas-desktop-lathe`, `bench-linuxcnc`, `generic-fanuc`) are the ids in the sim's
+The machine profiles match key by key: the IntuiCAM profile ids (`intui-lathe`,
+`modulathe-v2`, `haas-desktop-lathe`, `bench-linuxcnc`, `generic-fanuc`) are the ids in the sim's
 `machines.json`, and a test in each repository checks the limits, speeds and
 accelerations against the other.
 
 ## What it looks like today
 
-**IntuiCAM** plans a part on the ModuLathe v2 with the Paulimot 12 mm tool set; the
+**IntuiCAM** plans a part on the Intui lathe, here with the Paulimot 12 mm tool set; the
 G-code view shows the program after it was read back and simulated again.
 
 ![IntuiCAM: toolpaths with the Edit panel](https://raw.githubusercontent.com/niklasdathe/IntuiCAM/main/docs/images/toolpath-edit.png)
 
 ![IntuiCAM: the G-code view after read-back](https://raw.githubusercontent.com/niklasdathe/IntuiCAM/main/docs/images/gcode-verified.png)
 
-**linuxcnc-lathe-sim** runs the program on a virtual ModuLathe v2 in LinuxCNC 2.10,
-here in AXIS with the Vismach model.
+**linuxcnc-lathe-sim** runs programs on the virtual Intui lathe in LinuxCNC 2.10, here in
+AXIS (left) with the 3D model exported from the lathe's own CAD (right).
 
-![linuxcnc-lathe-sim: ModuLathe v2 in AXIS and Vismach](https://raw.githubusercontent.com/niklasdathe/linuxcnc-lathe-sim/main/docs/images/modulathe-v2-axis-vismach.png)
+![linuxcnc-lathe-sim: the Intui lathe in AXIS and Vismach](https://raw.githubusercontent.com/niklasdathe/linuxcnc-lathe-sim/main/docs/images/intui-lathe-axis-vismach.png)
 
-**IntuiGUI** has three pages so far, prototypes for the usability tests. The machine page
+**IntuiGUI** has pages for the machine, programs, cycles, tools, messages and a 3D view of
+the lathe. The machine page
 shows the machine state on top in its IEC 60073 colour, the tool position with X as a
 diameter, jogging, spindle and overrides, and the one obvious next step as the blue button.
 It runs on the mock controller (here) or on LinuxCNC;
@@ -116,11 +120,14 @@ It runs on the mock controller (here) or on LinuxCNC;
 
 ![IntuiGUI: the machine page while a program runs](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/machine-page-running.png)
 
-The program page picks and runs a program, or opens an IntuiCAM project, and draws the
-toolpath with the tool's position while the controller runs it (here LinuxCNC on the
-virtual ModuLathe v2). The messages page logs every LinuxCNC error and operator message.
+The program page runs a program, a STEP file or an IntuiCAM project. For a STEP file,
+IntuiCAM plans and checks the part, and the page says how to hold the bar and where to set
+the zero. The cycles page builds a program without a drawing, from one short form per step.
+Both pictures were taken on the mock controller.
 
-![IntuiGUI: the program page drawing the toolpath while LinuxCNC runs it](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/program-toolpath.png)
+![IntuiGUI: the program page with a STEP part held in the chuck](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/part-hold.png)
+
+![IntuiGUI: a thread on the cycles page](https://raw.githubusercontent.com/niklasdathe/IntuiGUI/main/docs/images/cycles-thread.png)
 
 **IntuiSCAN** is a design, shown here as a CAD render and not a photo: the transmitter
 (left) sends a light curtain past the part, and the receiver (right) images the part's
@@ -140,7 +147,7 @@ the right and the operator screen on its swivel arm.
 | --- | --- | --- |
 | [`IntuiCAM`](https://github.com/niklasdathe/IntuiCAM) | CAM core, viewer and post-processor (pure Rust) | `cargo run --release -p intuicam-app`, `cargo test --workspace` |
 | [`IntuiGUI`](https://github.com/niklasdathe/IntuiGUI) | Operator screen and controller interface (Rust rewrite, early) | `cargo test --workspace` |
-| [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests | `python3 -m pytest tests` (live tests need a LinuxCNC build, see its README) |
+| [`linuxcnc-lathe-sim`](https://github.com/niklasdathe/linuxcnc-lathe-sim) | Virtual LinuxCNC lathes (Intui lathe, ModuLathe v2, 6-station turret, bench, generic) with Vismach models, headless runner and verification tests | `python3 -m pytest tests` (live tests need a LinuxCNC build, see its README) |
 | [`IntuiSCAN`](https://github.com/niklasdathe/IntuiSCAN) | Optical profile scanner: optics, simulation, Rust runtime, CAD, parts list (design stage) | `cargo test --release --workspace`, `python3 -m pytest sim -q -m "not slow"` |
 | [`IntuiLATHE`](https://github.com/niklasdathe/IntuiLATHE) | Mechanical design of the desktop lathe: requirements, concepts, calculations, CAD, cost (design study) | `cd mechanics && python3 -m pytest -q` |
 
