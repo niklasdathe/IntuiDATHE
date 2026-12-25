@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -147,13 +148,23 @@ def check_readme():
     return not any(problems)
 
 
-def newest_green(repo, sha):
-    """The newest commit on main after `sha` with green checks, or None."""
-    for commit in api(f"repos/{repo}/commits?sha=main&per_page={SEARCH_DEPTH}"):
-        if commit["sha"] == sha:
+def main_line(commits):
+    """The commits that main itself pointed to, newest first: first parents, no branch commits."""
+    parents = {c["sha"]: c["parents"][0]["sha"] if c["parents"] else None for c in commits}
+    sha = commits[0]["sha"]
+    while sha in parents:
+        yield sha
+        sha = parents[sha]
+
+
+def newest_green(repo, pin):
+    """The newest commit of main after `pin` with green checks, or None."""
+    commits = api(f"repos/{repo}/commits?sha=main&per_page=100")
+    for sha in islice(main_line(commits), SEARCH_DEPTH):
+        if sha == pin:
             return None
-        if commit_state(repo, commit["sha"]) == "green":
-            return commit["sha"]
+        if commit_state(repo, sha) == "green":
+            return sha
     return None
 
 
