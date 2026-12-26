@@ -98,6 +98,8 @@ export class Stage {
       if (b.name === 'scan_beam') {
         // Replace the CAD clearance volume with the light in the actual scan plane.
         this.bodies.scan_beam = lightCurtain();
+        // scanner_head.yaml mounts the transmitter on machine −X.
+        this.bodies.scan_beam.rotation.y = Math.PI;
         frame.add(this.bodies.scan_beam);
         continue;
       }
@@ -247,15 +249,17 @@ export class Stage {
       this.turnBar(this.cut.operations.at(-1).from / this.cut.step | 0);
       this.chips.count = 0;
       // the beam runs along the finished part with the turret clear of it
-      const beam = mix(part + 6, this.toLathe(-this.cut.length) , smooth((k - 0.12) / 0.8));
+      const push = smooth(k / .36);
+      const beam = mix(part + 7, this.toLathe(-this.cut.length), smooth((k - .24) / .71));
       if (b.scan_beam) {
         const bin = Math.round((beam - part - this.cut.z0) / this.cut.dz);
         b.scan_beam.position.z = beam;
+        b.scan_beam.material.uniforms.power.value = smooth((k - .12) / .12) * (1 - smooth((k - .94) / .06));
         b.scan_beam.material.uniforms.radius.value = this.barRadii[bin] ?? 0;
       }
       this.slides(65, beam - this.info.beam_dz, this.station(this.motion[2] || 1));
-      const a = mix(0.75, 0.45, k);
-      this.set(V(mid + 50 + 250 * Math.sin(a), 165, 320 * Math.cos(a) + 40), V(mid + 22, -2, 0), 30);
+      const aim = V(mid + 8, 12, 0);
+      this.set(aim.clone().add(V(135 + 42 * push, 234 - 139 * push, 382 - 218 * push)), aim, 32);
       light(260, V(mid, 0, 0));
     } else {
       const ops = this.cut.operations.filter(o => o.kind === scene.op), from = ops[0].from - 0.4, to = ops.at(scene.view === 'rough' ? 0 : -1).to + (scene.view === 'partoff' ? 0.35 : 0.2);
@@ -270,7 +274,7 @@ export class Stage {
       light(170, V(mid, 0, 0));
     }
     // the chuck turns too fast for a camera; it is shown slowed down
-    this.g.spindle.rotation.z = scene.view === 'reveal' ? 0.5 : t * (scene.view === 'scan' ? 5 : 11.3);
+    this.g.spindle.rotation.z = scene.view === 'reveal' ? 0.5 : t * (scene.view === 'scan' ? 0 : 11.3);
     this.renderer.render(this.shop, this.camera);
   }
 

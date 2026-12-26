@@ -1,6 +1,38 @@
 # The Intui film
 
-One and a half minutes from an idea to a finished part: a chess pawn is drawn, planned in
+[Watch the full design film (MP4, 1:47)](../docs/images/issues/28/IntuiDATHE.mp4)
+
+The enclosure opens at 0:38. At 1:09 the spindle stops, the camera moves inside, and the
+green light curtain travels along the pawn while it is still in the chuck. The inset follows
+the shadow edge from the head to the base. The beam fades before parting off.
+
+This edition uses the exported IntuiLATHE CAD assembly, example screens from the linked
+projects, and the film's original synthesized score. The cuts and scan illustrate the design.
+The inset draws the CAD profile progressively. It contains no sensor readings or accuracy claim.
+
+## Rebuild the design film
+
+From `video/` with the submodules checked out, install NumPy, Shapely, PyYAML, Pillow and
+ModernGL. The render uses EGL (Mesa software rendering works), Open Sans in the Debian font
+directory, Node.js, ffmpeg and ffprobe. Use SolidCraft CLI 0.72.0 on PATH or set
+`SOLIDCRAFT_CLI`. The last step reuses the introduction, chessboard and closing scenes
+from the checked-in 24 fps CAD preview. It skips that preview's separate scanner scene.
+
+```sh
+python3 assets/export_lathe.py ../IntuiLATHE work/lathe 13
+python3 assets/design_screens.py
+python3 assets/design_machine.py
+python3 film/music.py story.json work/design.wav
+python3 assets/design_edit.py
+```
+
+The result is `out/IntuiDATHE.mp4` (1280 × 720, 24 fps). Use `python3 assets/design_machine.py check`
+to inspect stills first. The machine exporter caches small groups of independent CAD bodies
+in `work/lathe`. Use a new directory when changing SolidCraft versions.
+
+## Full LinuxCNC recording workflow
+
+From an idea to a finished part: a chess pawn is drawn, planned in
 IntuiCAM, run from IntuiGUI on LinuxCNC, turned on the Intui lathe, measured by IntuiSCAN and
 parted off. Made anew from the current state of every repository with one command:
 
