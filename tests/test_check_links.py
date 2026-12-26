@@ -1,4 +1,6 @@
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -39,6 +41,31 @@ class FindLinks(unittest.TestCase):
     # Regression test, no outside reference: raw HTML and repeated targets.
     def test_html_and_repeats(self):
         self.assertEqual(cl.find_links('<img width="9" src="x.png"> [a](u) [b](u)'), ["u", "x.png"])
+
+
+class MainLine(unittest.TestCase):
+    # Reference: git's own `git log --first-parent`, on a history with one merged branch.
+    def test_same_as_git(self):
+        with tempfile.TemporaryDirectory() as folder:
+
+            def git(*args):
+                config = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+                done = subprocess.run(["git", *config, *args], cwd=folder, check=True, capture_output=True, text=True)
+                return done.stdout.split("\n")[:-1]
+
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "first")
+            git("checkout", "-q", "-b", "side")
+            git("commit", "-q", "--allow-empty", "-m", "side")
+            git("checkout", "-q", "main")
+            git("commit", "-q", "--allow-empty", "-m", "second")
+            git("merge", "-q", "--no-ff", "-m", "merge", "side")
+            commits = []
+            for line in git("log", "--format=%H %P"):
+                sha, *parents = line.split()
+                commits.append({"sha": sha, "parents": [{"sha": p} for p in parents]})
+            self.assertEqual(len(commits), 4)
+            self.assertEqual(list(cl.main_line(commits)), git("log", "--first-parent", "--format=%H"))
 
 
 class Report(unittest.TestCase):
