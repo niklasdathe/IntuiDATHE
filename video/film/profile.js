@@ -10,6 +10,7 @@ function arc({ start: a, through: b, end: c }) {
   let sweep = angle(c) - angle(a);
   if (sweep * det < 0) sweep += Math.sign(det) * 2 * Math.PI;
   return Array.from({ length: 48 }, (_, i) => {
+    if (i === 47) return c;
     const t = angle(a) + sweep * (i + 1) / 48;
     return [cx + radius * Math.cos(t), cy + radius * Math.sin(t)];
   });
@@ -25,4 +26,13 @@ export function previewProfile({ commands }) {
   const bottom = points.findIndex(([r, z]) => r === 0 && z < 0);
   if (bottom < 0) throw Error('Expected the pawn sketch to include its axis');
   return [[0, 0], ...points.slice(bottom).reverse().map(([r, z]) => [z, r])];
+}
+
+export function radiusAt(outline, z) {
+  let radius = 0;
+  for (let i = 1; i < outline.length; i++) {
+    const [a, r] = outline[i - 1], [b, q] = outline[i];
+    if (a !== b && z <= a && z >= b) radius = Math.max(radius, r + (q - r) * (z - a) / (b - a));
+  }
+  return radius;
 }

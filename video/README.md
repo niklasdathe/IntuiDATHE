@@ -13,8 +13,10 @@ builds LinuxCNC and takes well over an hour on four cores; later runs reuse what
 
 ## Short CAD preview
 
-Render an 18-second silent cut from the pawn sketch, without LinuxCNC, Rust or recorded
-app screens. It shows the dimensioned drawing, the profile revolving into a solid and
+[Watch the silent preview (MP4, 720p)](../docs/images/issues/28/pawn.mp4)
+
+Render a 23-second silent cut from the pawn sketch, without LinuxCNC, Rust or recorded
+app screens. It shows the dimensioned drawing, the profile revolving into a solid, a scan and
 the brass pawns on the board. It makes no claim about machining accuracy.
 
 From `video/` with Node.js 20 or newer and ffmpeg installed, run
@@ -31,6 +33,19 @@ Set `CHROMIUM_PATH` to an existing Chromium executable to skip the browser insta
 The renderer reuses frames in the output directory. Choose a fresh directory after editing
 the film. The preview samples the lines and circular arcs in `assets/pawn.json`. The full
 film continues to use the finished profile from IntuiCAM.
+
+### How the light curtain is drawn
+
+The transmitter sends parallel green light across the 133 mm gap between windows.
+The radial field runs from −8 to 55 mm, following the scanner in
+`IntuiLATHE/mechanics/params/components.yaml`. The green source follows the SST-10-G
+in `IntuiSCAN/docs/bom/v3-cost.md`. A ray that meets the brass stops at its first
+intersection. Only clear rays illuminate the opposite window.
+
+The full film samples the recorded stock at the scanner position. The preview uses the
+CAD profile and simplified window housings. The sheet is made visible to explain the
+optical path. Brightness and edge softness are illustrative, with no diffraction or
+sensor response calculation in this renderer.
 
 ## What is real in it, and what is not
 

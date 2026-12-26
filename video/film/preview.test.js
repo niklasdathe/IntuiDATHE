@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { previewProfile } from './profile.js';
+import { previewProfile, radiusAt } from './profile.js';
 import { previewScenes } from './preview.js';
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)));
@@ -22,6 +22,25 @@ test('outline matches the 42 × Ø24 mm SolidCraft pawn and its STEP volume', ()
 
 test('preview needs no recorded shots or measurements', () => {
   const scenes = previewScenes(read('../story.json').scenes);
-  assert.deepEqual(scenes.map(s => s.id), ['idea', 'cad', 'pawn', 'end']);
+  assert.deepEqual(scenes.map(s => s.id), ['idea', 'cad', 'curtain', 'pawn', 'end']);
   assert.ok(scenes.every(s => !s.shot && !s.cards && !s.sub?.includes('{')));
+});
+
+test('the shadow follows the SolidCraft sketch from clear air to neck and base', () => {
+  const profile = previewProfile(read('../assets/pawn.json'));
+  assert.equal(radiusAt(profile, 1), 0);
+  assert.equal(radiusAt(profile, -15), 4.8);
+  assert.equal(radiusAt(profile, -31), 9);
+  assert.equal(radiusAt(profile, -38), 12);
+  assert.equal(radiusAt(profile, -43), 0);
+});
+
+test('the sheet spans the two IntuiLATHE windows and radial field', async () => {
+  const { lightCurtain } = await import('./curtain.js');
+  const sheet = lightCurtain();
+  sheet.geometry.computeBoundingBox();
+  const box = sheet.geometry.boundingBox;
+  // IntuiLATHE/mechanics/params/components.yaml, scanner.rx, tx and beam
+  assert.deepEqual(box.min.toArray(), [-66.5, -8, 0]);
+  assert.deepEqual(box.max.toArray(), [66.5, 55, 0]);
 });

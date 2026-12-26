@@ -54,6 +54,7 @@ const kinds = {
       $('facts').innerHTML = s.facts.map((f, i) => { const k = ease((t - 1.6 - i * 0.55) / 0.45); return `<div style="opacity:${k};transform:translateX(${(k - 1) * 30}px)">${fill(f)}</div>`; }).join('');
     }
   },
+  async curtain(s, t) { show('gl'); stage.scanDetail(t, s.s); },
   async pawn(s, t) { show('gl'); stage.pawns(t, s.s); },
   async app(s, t) {
     show('app');
@@ -106,11 +107,11 @@ window.draw = async time => {
   const words = !['end', 'sketch'].includes(s.kind), k = Math.min(ease((t - 0.15) / 0.4), ease((s.s - t) / 0.2));
   $('words').style.opacity = words ? k : 0;
   $('words').style.transform = `translateY(${(1 - ease((t - 0.15) / 0.5)) * 18}px)`;
-  $('words').classList.toggle('low', ['lathe', 'pawn', 'revolve', 'sketch'].includes(s.kind));
+  $('words').classList.toggle('low', ['curtain', 'lathe', 'pawn', 'revolve', 'sketch'].includes(s.kind));
   $('head').textContent = words ? fill(s.head) : '';
   $('sub').textContent = words ? fill(s.sub ?? '') : '';
   $('sub').style.opacity = ease((t - 0.55) / 0.4);
-  $('shade').style.opacity = ['lathe', 'pawn'].includes(s.kind) ? o : 0;
+  $('shade').style.opacity = ['curtain', 'lathe', 'pawn'].includes(s.kind) ? o : 0;
   $('tag').classList.toggle('top', s.kind === 'app');
   $('tag').textContent = s.tag ?? '';
   $('tag').style.opacity = Math.min(ease(t / 0.3), ease((s.s - t) / 0.2));

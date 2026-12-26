@@ -17,7 +17,7 @@
     {"id": "run", "kind": "app", "beats": 12, "shot": "gui/run", "head": "Press Run.", "sub": "The program runs on LinuxCNC, on a simulated Intui lathe.", "zoom": [1.0, 1.3], "at": [0.55, 0.4], "tag": "Simulation"},
     {"id": "rough", "kind": "lathe", "beats": 10, "view": "rough", "op": "Rough turning", "head": "Remove the excess brass.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
     {"id": "finish", "kind": "lathe", "beats": 10, "view": "finish", "op": "Finish turning", "head": "Cut the final contour.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
-    {"id": "scan", "kind": "lathe", "beats": 12, "view": "scan", "head": "Then the lathe measures its own work.", "sub": "IntuiSCAN, an optical scanner on the slide.", "tag": "Design render, not built yet"},
+    {"id": "scan", "kind": "lathe", "beats": 12, "view": "scan", "head": "The shadow reveals the edge.", "sub": "IntuiSCAN reads the light that passes the brass.", "tag": "Design render, not built yet"},
     {"id": "compare", "kind": "app", "beats": 8, "shot": "cam/scan", "head": "Measured against the plan.", "zoom": [1.1, 1.75], "at": [0.42, 0.25], "tag": "Simulated scan"},
     {"id": "part-off", "kind": "lathe", "beats": 8, "view": "partoff", "op": "Parting off", "head": "Separate the pawn from the bar.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
     {"id": "pawn", "kind": "pawn", "beats": 12, "head": "From idea to part.", "sub": "On the simulated lathe, the pawn matches its model within {error} µm.", "tag": "Render"},
