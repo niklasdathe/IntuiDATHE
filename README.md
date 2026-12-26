@@ -112,7 +112,7 @@ AXIS (left) with the 3D model exported from the lathe's own CAD (right).
 ![linuxcnc-lathe-sim: the Intui lathe in AXIS and Vismach](https://raw.githubusercontent.com/niklasdathe/linuxcnc-lathe-sim/main/docs/images/intui-lathe-axis-vismach.png)
 
 **IntuiGUI** has pages for the machine, programs, cycles, tools, messages and a 3D view of
-the lathe. The machine page
+the lathe, in English or German. The machine page
 shows the machine state on top in its IEC 60073 colour, the tool position with X as a
 diameter, jogging, spindle and overrides, and the one obvious next step as the blue button.
 It runs on the mock controller (here) or on LinuxCNC;
