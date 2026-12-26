@@ -16,10 +16,12 @@ together as git submodules; the work happens in each of them.
 [IntuiGUI demo](https://niklasdathe.github.io/IntuiGUI/), which drives a stand-in lathe
 (IntuiGUI's mock controller), not LinuxCNC or a machine.
 
-**The film:** [`video/`](video/README.md) makes a short film of the whole way from idea to part
-from the current state of every repository, with one command.
+[**Watch the full design film**](docs/images/issues/28/IntuiDATHE.mp4) · 1 min 47 s with music.
+The lathe opens at 0:38. At 1:09, IntuiSCAN sweeps a green light curtain over the brass pawn
+while it is still in the chuck. The film uses CAD animation and example app screens.
+[How the film was made](video/README.md)
 
-![Pictures from the film: all simulated or rendered](docs/images/issues/22/film.jpg)
+[![CAD views of the lathe, turning and in-machine scan](docs/images/issues/28/machine.jpg)](docs/images/issues/28/IntuiDATHE.mp4)
 
 ## How the pieces fit
 

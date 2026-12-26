@@ -56,11 +56,11 @@ for scene in story["scenes"]:
             "-show_entries",
             "stream=nb_frames",
             "-of",
-            "csv=p=0",
+            "json",
             str(clip),
         ]
     )
-    if int(actual) != count:
+    if int(json.loads(actual)["streams"][0]["nb_frames"]) != count:
         raise ValueError(f"{name} expected {count}, got {actual}")
     clips.append(f"file '{clip.name}'")
 if "titles" not in sys.argv:
