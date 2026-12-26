@@ -12,6 +12,7 @@ See README.md for what has to be installed.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -32,6 +33,7 @@ MACHINE, TOOL_SET, MATERIAL = "intui-lathe", "intui-standard", "cuzn39pb3"
 INI = "configs/intui_lathe/intui_lathe_axis.ini"
 JAWS = 100.0        # mm the controller's Z zero lies in front of the chuck jaws' face
 GRIP = 50.0         # mm from the part's front face to the jaws
+MODULES = {"numpy": "numpy", "scipy": "scipy", "yaml": "pyyaml", "shapely": "shapely", "matplotlib": "matplotlib"}   # import name: package
 SOLIDCRAFT = "0.72.0"
 SOLIDCRAFT_SHA256 = "36f8924ac0a4c47d9ccfd3b9fcbef2289f80ba77c30d433717e03d29c77228e8"
 LINUXCNC = "f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f"   # what linuxcnc-lathe-sim tests with
@@ -236,6 +238,9 @@ def main():
     need = [c for c in ("git", "cargo", "node", "npm", "ffmpeg") if not shutil.which(c)]
     if need:
         raise SystemExit(f"not installed: {', '.join(need)} (see README.md)")
+    need = [package for name, package in MODULES.items() if not importlib.util.find_spec(name)]
+    if need:
+        raise SystemExit(f"Python packages not installed: {', '.join(need)} (see README.md)")
     for s in STEPS if not o.only else [s for s in STEPS if s.__name__ == o.only]:
         if not o.only and names.index(s.__name__) < names.index(o.start):
             continue

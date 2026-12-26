@@ -120,11 +120,13 @@ leaves it as it is.
 
 ## What has to be installed
 
-Linux with Python 3 (`numpy`, `scipy`, `pyyaml`, `shapely`), Rust, Node.js with Playwright's
+Linux with Python 3 (`numpy`, `scipy`, `pyyaml`, `shapely`, `matplotlib`), Rust, Node.js with Playwright's
 Chromium, ffmpeg, a Vulkan driver (Mesa's software one will do) and LinuxCNC's build packages, as
 listed in `linuxcnc-lathe-sim/.github/workflows/ci.yml`. LinuxCNC and SolidCraft are fetched into
 `work/tools`. To use your own, set `LINUXCNC_DIR`, `LINUXCNC_PYTHON` (the Python it was built
-with) or `SOLIDCRAFT_CLI`.
+with) or `SOLIDCRAFT_CLI`. The Python has to be the one the distribution's `libboost-python` is built
+for: on Ubuntu 24.04 that is `/usr/bin/python3.12`, also when `python3` is a newer one. Set
+`CHROMIUM_PATH` to use a Chromium that is already installed.
 
 The automatic setup checks the SolidCraft 0.72.0 x86-64 AppImage against its published SHA-256
 before extraction. Its versioned directory keeps older installations separate. Custom paths
