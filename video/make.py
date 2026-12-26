@@ -11,6 +11,7 @@ assets/pawn.json (the part). Everything made on the way lands in work/, the film
 See README.md for what has to be installed.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -31,7 +32,8 @@ MACHINE, TOOL_SET, MATERIAL = "intui-lathe", "intui-standard", "cuzn39pb3"
 INI = "configs/intui_lathe/intui_lathe_axis.ini"
 JAWS = 100.0        # mm the controller's Z zero lies in front of the chuck jaws' face
 GRIP = 50.0         # mm from the part's front face to the jaws
-SOLIDCRAFT = "0.69.0"
+SOLIDCRAFT = "0.72.0"
+SOLIDCRAFT_SHA256 = "36f8924ac0a4c47d9ccfd3b9fcbef2289f80ba77c30d433717e03d29c77228e8"
 LINUXCNC = "f6d2c4efbe7be7a5d8fd3aef4f9cd42fc2ee022f"   # what linuxcnc-lathe-sim tests with
 
 
@@ -66,7 +68,7 @@ def linuxcnc():
 
 
 def solidcraft():
-    return Path(os.environ.get("SOLIDCRAFT_CLI", TOOLS / "solidcraft/squashfs-root/usr/bin/solidcraft-cli"))
+    return Path(os.environ.get("SOLIDCRAFT_CLI", TOOLS / f"solidcraft-{SOLIDCRAFT}/squashfs-root/usr/bin/solidcraft-cli"))
 
 
 def python():
@@ -98,15 +100,24 @@ def fetch():
 
 def build():
     """the recorders, IntuiSCAN, and once LinuxCNC and SolidCraft"""
+    for key, path in (("LINUXCNC_DIR", linuxcnc() / "bin/rtapi_app"), ("SOLIDCRAFT_CLI", solidcraft())):
+        if key in os.environ and (not path.is_file() or not os.access(path, os.X_OK)):
+            raise SystemExit(f"{key}: expected an executable at {path}. Unset {key} for automatic setup.")
     if not solidcraft().exists():
-        d = fresh(TOOLS / "solidcraft")
+        d = fresh(TOOLS / f"solidcraft-{SOLIDCRAFT}")
         image = d / "solidcraft.AppImage"
-        name = f"SolidCraft-{SOLIDCRAFT}-linux-x86_64.AppImage"
+        name = f"solidcraft-{SOLIDCRAFT}-linux-x86_64.AppImage"
         run("curl", "-fL", "-o", image, f"https://github.com/tangency-labs/solidcraft/releases/download/v{SOLIDCRAFT}/{name}", log="solidcraft")
+        digest = hashlib.sha256()
+        with image.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != SOLIDCRAFT_SHA256:
+            raise SystemExit(f"Wrong SHA-256 for {name}")
         image.chmod(0o755)
         run(image, "--appimage-extract", cwd=d, log="solidcraft")
     if not (linuxcnc() / "bin/rtapi_app").exists():
-        d = fresh(linuxcnc())
+        d = fresh(TOOLS / "linuxcnc")
         run("git", "init", d, log="linuxcnc")
         run("git", "fetch", "--depth", "1", "https://github.com/LinuxCNC/linuxcnc.git", LINUXCNC, cwd=d, log="linuxcnc")
         run("git", "checkout", "FETCH_HEAD", cwd=d, log="linuxcnc")
@@ -234,4 +245,5 @@ def main():
         print(f"    done in {time.time() - t:.0f} s", flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

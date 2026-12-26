@@ -57,3 +57,8 @@ Chromium, ffmpeg, a Vulkan driver (Mesa's software one will do) and LinuxCNC's b
 listed in `linuxcnc-lathe-sim/.github/workflows/ci.yml`. LinuxCNC and SolidCraft are fetched into
 `work/tools`. To use your own, set `LINUXCNC_DIR`, `LINUXCNC_PYTHON` (the Python it was built
 with) or `SOLIDCRAFT_CLI`.
+
+The automatic setup checks the SolidCraft 0.72.0 x86-64 AppImage against its published SHA-256
+before extraction. Its versioned directory keeps older installations separate. Custom paths
+must already contain an executable (`bin/rtapi_app` under `LINUXCNC_DIR`, or the file named by
+`SOLIDCRAFT_CLI`). Unset the corresponding variable to let the builder install its own copy.
