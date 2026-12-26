@@ -20,6 +20,9 @@ intuicam-project = { path = "../../src/IntuiCAM/crates/intuicam-project" }
 intuicam-theme = { path = "../../src/IntuiCAM/crates/intuicam-theme" }
 intuicam-view = { path = "../../src/IntuiCAM/crates/intuicam-view" }
 intuicam-tips = { path = "../../src/IntuiCAM/crates/intuicam-tips" }
+intuicam-words = { path = "../../src/IntuiCAM/crates/intuicam-words" }
+async-hid = "0.5"
+futures-lite = "2"
 geo = { version = "0.34", default-features = false }
 flate2 = "1"
 eframe = { version = "0.38", default-features = false, features = ["wgpu", "default_fonts", "persistence", "x11", "wayland", "clipboard", "links", "accesskit"] }

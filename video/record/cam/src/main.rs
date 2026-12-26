@@ -17,8 +17,12 @@ mod machine_brep;
 mod planning;
 #[path = "../../../src/IntuiCAM/crates/intuicam-app/src/playback.rs"]
 mod playback;
+#[path = "../../../src/IntuiCAM/crates/intuicam-app/src/reader.rs"]
+mod reader;
 #[path = "../../../src/IntuiCAM/crates/intuicam-app/src/scan.rs"]
 mod scan;
+#[path = "../../../src/IntuiCAM/crates/intuicam-app/src/spacemouse.rs"]
+mod spacemouse;
 #[path = "../../../src/IntuiCAM/crates/intuicam-app/src/tips.rs"]
 mod tips;
 
