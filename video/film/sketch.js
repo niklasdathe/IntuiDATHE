@@ -21,7 +21,7 @@ function line(c, pts, share, seed, rough = 1.6) {
   }
 }
 
-export function sketch(c, outline, t) {
+export function sketch(c, outline, t, preview) {
   const s = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
   c.fillStyle = '#f4efe4'; c.fillRect(0, 0, 1920, 1080);
   c.lineWidth = 1; c.strokeStyle = '#c9d3dc88';
@@ -29,7 +29,7 @@ export function sketch(c, outline, t) {
   for (let x = 0; x <= 1920; x += 40) { c.moveTo(x + .5, 0); c.lineTo(x + .5, 1080); }
   for (let y = 0; y <= 1080; y += 40) { c.moveTo(0, y + .5); c.lineTo(1920, y + .5); }
   c.stroke();
-  const L = -outline.at(-1)[0], R = Math.max(...outline.map(p => p[1])), k = 700 / L, cx = 1130, top = 130, move = 1 + 0.05 * t;
+  const L = -outline.at(-1)[0], R = Math.max(...outline.map(p => p[1])), k = 700 / L, cx = 1280, top = 130, move = 1 + 0.05 * t;
   c.save();
   c.translate(960, 540); c.scale(move, move); c.rotate(-0.012); c.translate(-960, -540);
   const side = q => outline.map(([z, r]) => [cx + q * r * k, top - z * k]);
@@ -39,6 +39,10 @@ export function sketch(c, outline, t) {
   c.strokeStyle = '#2b2f36'; c.lineWidth = 3.4;
   line(c, side(1), s(.08, .4), 2);
   line(c, side(-1), s(.26, .58), 3);
+  // Close the flat faces even if the exported outline stops at the rim.
+  for (const [z, r] of [outline[0], outline.at(-1)]) {
+    if (r > 0) line(c, [[cx - r*k, top - z*k], [cx + r*k, top - z*k]], s(.55, .63), 11);
+  }
   // edges seen from the side, and hatching for the shade
   c.lineWidth = 1.8; c.strokeStyle = '#59606b';
   const wide = z => { let r = 0; for (let i = 1; i < outline.length; i++) { const [a, b] = [outline[i - 1], outline[i]]; if (z <= a[0] && z >= b[0] && a[0] !== b[0]) r = a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return r; };
@@ -52,9 +56,25 @@ export function sketch(c, outline, t) {
   arrow([x1, top], [x1, top + L * k], s(.68, .78), 80);
   c.globalAlpha = s(.7, .73); c.fillText(`Ø ${(2 * R).toFixed(0)}`, cx + R * k + 26, y1 + 18);
   c.globalAlpha = s(.78, .81); c.fillText(`${L.toFixed(0)}`, x1 + 22, top + L * k / 2);
-  c.globalAlpha = 1; c.fillStyle = '#2b2f36'; c.font = '600 78px Caveat';
-  const note = 'a chess pawn, in brass', shown = note.slice(0, Math.round(note.length * s(.76, .9)));
-  c.fillText(shown, 300, 330);
-  if (s(.88, .94) > 0) { c.strokeStyle = '#2b2f36'; c.lineWidth = 2.6; line(c, [[300, 352], [470, 346], [830, 350]], s(.88, .94), 90); }
+  c.restore();
+
+  // Keep the title still while the drawing moves closer.
+  c.save();
+  c.translate(138, 0);
+  c.fillStyle = '#984125';
+  c.font = '700 26px Inter';
+  c.fillText('INTUI    /    DESIGN STUDY', 0, 310);
+  c.fillRect(0, 342, 440 * s(0, .22), 4);
+  c.fillStyle = '#202d3b';
+  c.font = '750 112px Inter';
+  c.fillText('A brass', 0, 480);
+  c.fillText('chess pawn', 0, 596);
+  c.globalAlpha = s(.32, .48);
+  c.font = '500 37px Inter';
+  c.fillText(preview ? 'From sketch to 3D model' : 'From sketch to simulated cut', 2, 682);
+  c.globalAlpha = s(.72, .82);
+  c.font = '600 25px Inter';
+  c.fillStyle = '#984125';
+  c.fillText('DIMENSIONS IN MILLIMETRES', 2, 850);
   c.restore();
 }

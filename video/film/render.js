@@ -1,14 +1,17 @@
 // Renders the film's pictures: node render.js <video dir> <out dir> [from s] [to s] [step] [workers]
 //   node render.js .. stills 40       one picture, at 40 s
 //   node render.js .. frames          the whole film; pictures already there are kept
+import { previewScenes } from './preview.js';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const [root, out, from, to, step, jobs = 4] = process.argv.slice(2);
+const preview = process.argv.includes('--preview');
+const [root, out, from, to, step, jobs = 4] = process.argv.slice(2).filter(arg => arg !== '--preview');
 const base = path.resolve(root), story = JSON.parse(fs.readFileSync(path.join(base, 'story.json')));
+if (preview) story.scenes = previewScenes(story.scenes);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 const server = http.createServer((q, r) => {
   const f = path.join(base, path.normalize(decodeURIComponent(q.url.split('?')[0])));
@@ -22,7 +25,7 @@ const a = Number(from ?? 0), b = from === undefined ? length : Number(to ?? a), 
 const times = [];
 for (let n = 0; a + n * each < b - 1e-6 || n === 0; n++) times.push(a + n * each);
 // a browser each: pages of one browser would share one graphics process, and so one core
-const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let next = 0, done = 0;
 const t0 = Date.now();
 await Promise.all(Array.from({ length: Math.min(Number(jobs), times.length) }, async () => {
@@ -30,7 +33,7 @@ await Promise.all(Array.from({ length: Math.min(Number(jobs), times.length) }, a
   const wrong = new Promise((_, no) => page.on('pageerror', no));
   wrong.catch(() => {});
   page.on('console', m => { if (m.type() === 'error') console.error(m.text()); });
-  await page.goto(`http://127.0.0.1:${server.address().port}/film/index.html`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/film/index.html${preview ? '?preview' : ''}`);
   await Promise.race([wrong, page.waitForFunction(() => window.ready, null, { timeout: 180000 })]);
   // each worker takes a run of pictures at a time: neighbours share what is loaded
   while (next < times.length) {

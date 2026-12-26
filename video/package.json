@@ -5,6 +5,7 @@
   "dependencies": {
     "@fontsource-variable/caveat": "^5",
     "@fontsource-variable/inter": "^5",
+    "playwright": "1.66.1",
     "three": "0.170"
   }
 }

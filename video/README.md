@@ -11,6 +11,27 @@ python3 make.py
 The film lands in `out/intui-film.mp4` (1920 × 1080, 30 pictures a second). The first run also
 builds LinuxCNC and takes well over an hour on four cores; later runs reuse what is built.
 
+## Short CAD preview
+
+Render an 18-second silent cut from the pawn sketch, without LinuxCNC, Rust or recorded
+app screens. It shows the dimensioned drawing, the profile revolving into a solid and
+the brass pawns on the board. It makes no claim about machining accuracy.
+
+From `video/` with Node.js 20 or newer and ffmpeg installed, run
+
+```sh
+npm ci
+npx playwright install chromium
+node --test film/preview.test.js
+node film/render.js . work/preview --preview
+ffmpeg -framerate 30 -i work/preview/%05d.jpg -c:v libx264 -pix_fmt yuv420p -movflags +faststart preview.mp4
+```
+
+Set `CHROMIUM_PATH` to an existing Chromium executable to skip the browser installation.
+The renderer reuses frames in the output directory. Choose a fresh directory after editing
+the film. The preview samples the lines and circular arcs in `assets/pawn.json`. The full
+film continues to use the finished profile from IntuiCAM.
+
 ## What is real in it, and what is not
 
 Neither the lathe nor the scanner has been built, so there is no camera footage. The film says so
