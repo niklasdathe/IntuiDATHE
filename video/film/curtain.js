@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export function lightCurtain() {
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { radius: { value: 0 } },
+    uniforms: { radius: { value: 0 }, power: { value: 1 } },
     vertexShader: `
       varying vec2 xy;
       void main() {
@@ -14,7 +14,7 @@ export function lightCurtain() {
       }`,
     fragmentShader: `
       varying vec2 xy;
-      uniform float radius;
+      uniform float radius, power;
       void main() {
         float h = abs(xy.y);
         float hit = sqrt(max(0., radius*radius - h*h));
@@ -25,7 +25,7 @@ export function lightCurtain() {
         float surface = radius > 0. && xy.x > 0. && h < radius
                       ? exp(-1.8 * abs(xy.x - hit)) : 0.;
         float intensity = .11 + .85 * windowGlow + .85 * surface;
-        gl_FragColor = vec4(.28, 1., .48, edge * lit * intensity);
+        gl_FragColor = vec4(.28, 1., .48, power * edge * lit * intensity);
       }`
   });
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(133, 63).translate(0, 23.5, 0), material);

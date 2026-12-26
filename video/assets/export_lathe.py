@@ -7,6 +7,7 @@ moves with). What moves with the Z or X slide is not listed here: the lathe is b
 poses and the bodies are compared, so parts added or renamed in the design need no change.
 Frame: ISO 841, Z along the spindle (0 at the spindle nose), X radial, mm.
 """
+import hashlib
 import json
 import math
 import sys
@@ -50,9 +51,20 @@ def cmds(parts):
 
 
 def build(tag, parts, chord):
-    obj = OUT / f"{tag}.obj"
-    run_script(cmds(parts), str(OUT / f"{tag}.cad.json"), outs=[str(obj)], extra=("--chord", str(chord), "--flat-faces", "compact"))
-    return read_obj(obj)
+    # SolidCraft retains the operation history for the entire input script. Each
+    # body is self-contained, so bound peak memory and reuse identical poses.
+    result = {}
+    for start in range(0, len(parts), 12):
+        batch = cmds(parts[start:start + 12])
+        key = hashlib.sha256(json.dumps([chord, batch]).encode()).hexdigest()[:24]
+        obj = OUT / f"{key}.obj"
+        if not obj.exists():
+            tmp = OUT / f"{tag}-{key}.obj"
+            run_script(batch, str(OUT / f"{tag}-{key}.cad.json"), outs=[str(tmp)],
+                       extra=("--chord", str(chord), "--flat-faces", "compact"))
+            tmp.replace(obj)
+        result.update(read_obj(obj))
+    return result
 
 
 def read_obj(path):
