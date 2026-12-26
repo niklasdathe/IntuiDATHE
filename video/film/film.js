@@ -1,3 +1,4 @@
+import { previewScenes } from './preview.js';
 // The film as a function of time: draw(t) shows the picture at t seconds. render.js asks for
 // one picture after another, so every render of the same material is the same film.
 import { Stage } from './stage.js';
@@ -8,7 +9,11 @@ const json = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(
 export const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const pad = n => String(n).padStart(5, '0');
 
-const story = await json('/story.json'), facts = await json('/work/facts.json');
+const preview = new URLSearchParams(location.search).has('preview');
+const story = await json('/story.json'), facts = preview ? {} : await json('/work/facts.json');
+if (preview) {
+  story.scenes = previewScenes(story.scenes);
+}
 const beat = 60 / story.bpm;
 let at = 0;
 for (const s of story.scenes) { s.from = at; s.s = s.beats * beat; at += s.s; }
@@ -17,7 +22,12 @@ const fill = t => t.replace(/\{(\w+)\}/g, (_, k) => { if (!(k in facts)) throw E
 const shots = {};
 for (const s of story.scenes) for (const n of [s.shot, ...(s.cards ?? []).map(c => c[0])]) if (n) shots[n] ??= await json(`/work/shots/${n}/shot.json`);
 const stage = new Stage($('gl'));
-await stage.load();
+if (preview) {
+  const { previewProfile } = await import('./profile.js');
+  stage.outline = previewProfile(await json('/assets/pawn.json'));
+  stage.cut = { length: -stage.outline.at(-1)[0] };
+  stage.buildPart();
+} else await stage.load();
 await Promise.all(['400 20px Inter', '700 20px Inter', '20px InterExt', '500 20px Caveat'].map(f => document.fonts.load(f, 'aµ')));
 
 // one decoded picture per element; the same frame is not loaded twice
@@ -35,7 +45,7 @@ function frameOf(shot, t, seconds) {
 }
 
 const kinds = {
-  async sketch(s, t) { show('paper'); sketch($('paper').getContext('2d'), stage.outline, t / s.s); },
+  async sketch(s, t) { show('paper'); sketch($('paper').getContext('2d'), stage.outline, t / s.s, preview); },
   async revolve(s, t) { show('gl'); stage.revolve(t, s.s); },
   async lathe(s, t) {
     show('gl'); stage.lathe(s, t);
@@ -44,6 +54,7 @@ const kinds = {
       $('facts').innerHTML = s.facts.map((f, i) => { const k = ease((t - 1.6 - i * 0.55) / 0.45); return `<div style="opacity:${k};transform:translateX(${(k - 1) * 30}px)">${fill(f)}</div>`; }).join('');
     }
   },
+  async curtain(s, t) { show('gl'); stage.scanDetail(t, s.s); },
   async pawn(s, t) { show('gl'); stage.pawns(t, s.s); },
   async app(s, t) {
     show('app');
@@ -75,33 +86,32 @@ const kinds = {
   async end(s, t) {
     show('end');
     const k = i => ease((t - 0.2 - i * beat) / 0.6), fade = (i, h) => h.replace('>', ` style="opacity:${k(i)}">`);
-    $('end').innerHTML = fade(0, `<h1>${s.head}</h1>`) + fade(1, `<h2>${s.sub}</h2>`) + s.links.map(l => fade(3, `<p>${l}</p>`)).join('') + fade(5, `<small>${s.note}</small>`);
+    $('end').innerHTML = fade(0, `<h1>${s.head}</h1>`) + fade(1, `<h2>${s.sub}</h2>`) + s.links.map(l => fade(3, `<p>${l}</p>`)).join('') + fade(4, `<small>${s.note}</small>`);
   },
 };
 const layers = ['gl', 'paper', 'app', 'cards', 'end'];
 function show(name) { for (const l of layers) $(l).style.display = l === name ? '' : 'none'; }
 
-window.length = at;
+window.duration = at;
 window.scenes = story.scenes.map(s => ({ id: s.id, from: s.from, s: s.s }));
 window.draw = async time => {
   const i = Math.max(0, story.scenes.findLastIndex(s => s.from <= time + 1e-6)), s = story.scenes[i], t = Math.max(0, time - s.from);
   $('facts').hidden = true;
   await kinds[s.kind](s, t);
   // pictures of the same kind of scene are cut, all others fade through the background
-  const soft = n => n && !(n.kind === s.kind && s.kind === 'lathe');
+  const soft = n => n && !(n.kind === s.kind && ['lathe', 'app'].includes(s.kind));
   let o = 1;
   if (soft(story.scenes[i - 1]) || i === 0) o = Math.min(o, ease(t / 0.3));
   if (soft(story.scenes[i + 1]) || i === story.scenes.length - 1) o = Math.min(o, ease((s.s - t) / (s.kind === 'end' ? 0.9 : 0.22)));
   $('stage').style.opacity = o;
-  const words = s.kind !== 'end', k = Math.min(ease((t - 0.15) / 0.4), ease((s.s - t) / 0.2));
+  const words = !['end', 'sketch'].includes(s.kind), k = Math.min(ease((t - 0.15) / 0.4), ease((s.s - t) / 0.2));
   $('words').style.opacity = words ? k : 0;
   $('words').style.transform = `translateY(${(1 - ease((t - 0.15) / 0.5)) * 18}px)`;
-  $('words').classList.toggle('ink', s.look === 'paper');
-  $('words').classList.toggle('low', ['lathe', 'pawn', 'revolve', 'sketch'].includes(s.kind));
+  $('words').classList.toggle('low', ['curtain', 'lathe', 'pawn', 'revolve', 'sketch'].includes(s.kind));
   $('head').textContent = words ? fill(s.head) : '';
   $('sub').textContent = words ? fill(s.sub ?? '') : '';
   $('sub').style.opacity = ease((t - 0.55) / 0.4);
-  $('shade').style.opacity = ['lathe', 'pawn'].includes(s.kind) ? o : 0;
+  $('shade').style.opacity = ['curtain', 'lathe', 'pawn'].includes(s.kind) ? o : 0;
   $('tag').classList.toggle('top', s.kind === 'app');
   $('tag').textContent = s.tag ?? '';
   $('tag').style.opacity = Math.min(ease(t / 0.3), ease((s.s - t) / 0.2));

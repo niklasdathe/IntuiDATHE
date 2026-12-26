@@ -1,5 +1,8 @@
 // The 3D scenes: the lathe from its CAD, moved by the recorded LinuxCNC run, and the part.
+import { lightCurtain } from './curtain.js';
+import { radiusAt } from './profile.js';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -92,7 +95,12 @@ export class Stage {
       if (look === 'bright') { m.metalness = 0.9; m.roughness = 0.32; }
       if (look === 'gloss') { m.roughness = 0.12; m.clearcoat = 1; }
       if (glass) { m.transparent = true; m.opacity = Math.min(b.opacity, 0.3); m.depthWrite = false; m.roughness = 0.05; }
-      if (b.name === 'scan_beam') { m.color.set(0xff2a1a); m.emissive.set(0xff2a1a); m.emissiveIntensity = 1.6; m.opacity = 0.35; }
+      if (b.name === 'scan_beam') {
+        // Replace the CAD clearance volume with the light in the actual scan plane.
+        this.bodies.scan_beam = lightCurtain();
+        frame.add(this.bodies.scan_beam);
+        continue;
+      }
       const mesh = new THREE.Mesh(geo, m);
       mesh.castShadow = !glass; mesh.receiveShadow = !glass;
       if (b.moves === 'lid') mesh.position.set(-info.hinge.x, -info.hinge.y, 0);
@@ -190,6 +198,7 @@ export class Stage {
         nor.array[o] = c / l; nor.array[o + 1] = s / l; nor.array[o + 2] = slope / l;
       }
     }
+    this.barRadii = r;
     pos.needsUpdate = nor.needsUpdate = true;
   }
 
@@ -239,6 +248,11 @@ export class Stage {
       this.chips.count = 0;
       // the beam runs along the finished part with the turret clear of it
       const beam = mix(part + 6, this.toLathe(-this.cut.length) , smooth((k - 0.12) / 0.8));
+      if (b.scan_beam) {
+        const bin = Math.round((beam - part - this.cut.z0) / this.cut.dz);
+        b.scan_beam.position.z = beam;
+        b.scan_beam.material.uniforms.radius.value = this.barRadii[bin] ?? 0;
+      }
       this.slides(65, beam - this.info.beam_dz, this.station(this.motion[2] || 1));
       const a = mix(0.75, 0.45, k);
       this.set(V(mid + 50 + 250 * Math.sin(a), 165, 320 * Math.cos(a) + 40), V(mid + 22, -2, 0), 30);
@@ -337,6 +351,50 @@ export class Stage {
     this.set(V(Math.sin(a) * 125 + 0, L * 0.5 + mix(8, 46, smooth(k)), Math.cos(a) * 125), V(-9 * Math.cos(a), L * 0.44, 9 * Math.sin(a)), 28);
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.render(this.cadScene, this.camera);
+  }
+
+  scanDetail(t, s) {
+    if (!this.detail) {
+      const scene = this.detail = this.studio(-10, 100);
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 10, 64),
+        new THREE.MeshStandardMaterial({ color: 0x29323a, metalness: .7, roughness: .4 }));
+      stand.position.y = -5;
+      scene.add(stand);
+      const pawn = new THREE.Mesh(this.whole, new THREE.MeshStandardMaterial(BRASS));
+      pawn.castShadow = true;
+      const head = this.head = new THREE.Group();
+      const sheet = this.sheet = lightCurtain();
+      head.add(sheet);
+      // A section through the two window faces, looking down the spindle.
+      for (const sign of [-1, 1]) {
+        const housing = new THREE.Mesh(new RoundedBoxGeometry(16, 80, 12, 3, 1.4),
+          new THREE.MeshStandardMaterial({ color: 0x37434e, metalness: .6, roughness: .35 }));
+        housing.position.set(sign * 74.6, 23, 0);
+        const window = new THREE.Mesh(new THREE.BoxGeometry(.2, 64, 5),
+          new THREE.MeshStandardMaterial({ color: 0x10251a, roughness: .15 }));
+        window.position.set(sign * 66.6, 23.5, 0);
+        head.add(housing, window);
+        for (const y of [-12, 58]) {
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, .35, 24),
+            new THREE.MeshStandardMaterial({ color: 0x818991, metalness: .8, roughness: .35 }));
+          screw.rotation.x = Math.PI / 2;
+          screw.position.set(sign * 74.6, y, 6);
+          const socket = new THREE.Mesh(new THREE.CircleGeometry(.76, 6),
+            new THREE.MeshBasicMaterial({ color: 0x171b21 }));
+          socket.position.copy(screw.position);
+          socket.position.z += .19;
+          head.add(screw, socket);
+        }
+      }
+      head.rotation.x = -Math.PI / 2;
+      scene.add(pawn, head);
+    }
+    const z = mix(3, -this.length + 2, smooth(t / s));
+    this.head.position.y = this.length + z;
+    this.sheet.material.uniforms.radius.value = radiusAt(this.outline, z);
+    this.set(V(-31, 155, 151), V(0, 20, -12), 31);
+    this.renderer.toneMappingExposure = 1;
+    this.renderer.render(this.detail, this.camera);
   }
 
   pawns(t, s) {
