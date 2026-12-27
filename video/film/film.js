@@ -55,7 +55,7 @@ function pace(rate) {
 }
 function cutting(n) {
   const chips = [`<span class="time">${pace(n.rate)}</span>`, `<span>T${n.op.tool}</span>`, `<span>${Math.round(n.rpm / 10) * 10} rpm</span>`];
-  if (n.row) chips.push(`<span>${n.row.feed.toFixed(2)} mm per turn</span>`);
+  if (n.row && !/thread/i.test(n.op.kind)) chips.push(`<span>${n.row.feed.toFixed(2)} mm per turn</span>`);
   return `<b>${n.op.kind}</b>${chips.join('')}`;
 }
 

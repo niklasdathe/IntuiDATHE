@@ -19,7 +19,10 @@ S = importlib.util.module_from_spec(spec)
 sys.modules["scan"] = S
 spec.loader.exec_module(S)
 
-outer = sorted((p["z"], p["r"]) for p in (part["finished"] or part["profile"])["outer"])
+# from the chuck to the front, in the contour's own order: a step has two points at one z
+outer = [(p["z"], p["r"]) for p in (part["finished"] or part["profile"])["outer"]]
+if outer[0][0] > outer[-1][0]:
+    outer.reverse()
 # steps straight across get a hair of width, so that the contour is a function of z
 S.CONTOUR = [(z + 1e-6 * i, r, 0.0) for i, (z, r) in enumerate(outer)]
 S.Z0, S.Z1 = outer[0][0] + 0.1, outer[-1][0] - 0.1

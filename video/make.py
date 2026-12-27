@@ -175,7 +175,8 @@ def part():
         # no --stock-diameter: the simulated spindle load is for steel C45 only, and would trip the drive
         run(python(), sim / "runner/run_sim.py", "--linuxcnc-dir", linuxcnc(), "--ini", sim / INI, "--ngc", program, "--tool-table", table,
             "--g54-x", 0, "--g54-z", zero,
-            "--timeout", 400, "--result", PART / f"{program.stem}.json", "--trace", trace, log="part", env=env)
+            # at the programmed feed: the runner would turn the override up to its limit to save time
+            "--feed-override", 1.0, "--timeout", 600, "--result", PART / f"{program.stem}.json", "--trace", trace, log="part", env=env)
         if program != whole:
             runs += [trace, program]
     # not verified (3) is allowed: the 3D collision check has no model of this lathe
