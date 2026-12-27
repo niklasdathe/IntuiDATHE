@@ -106,8 +106,10 @@ def replay(bar, trace, g54, operations):
             last = (x[i], z[i], tool[i])
 
 
-def error(bar, finished):
-    """Largest distance (mm) between the turned and the planned shape, away from steep steps, and its Z."""
+def error(bar, finished, zones):
+    """Largest distance (mm) between the turned and the planned shape, away from steep steps, and its Z.
+
+    zones: (z0, z1, r0, r1) of the threads, drawn as cylinders in the model and turned to another size."""
     z, worst = bar.z, (0.0, 0.0)
     for name, have in (("outer", bar.outer), ("inner", bar.inner)):
         o = np.array([(q["z"], q["r"]) for q in finished.get(name) or []])
@@ -119,6 +121,8 @@ def error(bar, finished):
             if abs(a[1] - b[1]) > 0.05 and abs(a[0] - b[0]) < 0.3:
                 flat &= np.abs(z - a[0]) > 0.3
         want = np.interp(z, o[::-1, 0] + 1e-9 * np.arange(len(o)), o[::-1, 1])
+        for z0, z1, r0, r1 in zones:
+            flat &= ~((z > z0 - 0.1) & (z < z1 + 0.1) & (want > r0) & (want < r1))
         off = np.where(flat, np.abs(have - want), 0.0)
         if off.max() > worst[0]:
             worst = float(off.max()), float(z[off.argmax()])
@@ -131,7 +135,8 @@ def main():
     bar = Bar(-finished["length"] - 12.0, 1.0, part["stock_radius"])
     outer, inner, motion, operations, threads = [], [], [], [], {False: [], True: []}
     start, turns0, full = 0.0, 0.0, bar.volume()
-    todo = list(part["operations"])
+    # IntuiCAM counts a drill, on the axis, as an outside tool; what it cuts is the bore
+    todo = [{**o, "internal": o["internal"] or "rill" in o["kind"]} for o in part["operations"]]
     for csv, ngc in zip(runs[::2], runs[1::2]):
         d = np.genfromtxt(csv, delimiter=",", names=True)
         lines = Path(ngc).read_text().splitlines()
@@ -155,7 +160,7 @@ def main():
     if todo:
         sys.exit(f"operations without a program: {[o['kind'] for o in todo]}")
 
-    err, where = error(bar, finished)
+    err, where = error(bar, finished, part.get("thread_zones", []))
     print(f"cut: {len(motion)} pictures of {len(motion) * STEP:.1f} s; turned shape within {err:.3f} mm of the plan at z {where:.1f} (grid {DZ} mm); {full - bar.volume():.0f} mm3 of chips")
     if err > LIMIT + DZ * 0.6:
         sys.exit(f"the recorded run does not cut the planned part: {err:.3f} mm off at z {where:.2f}")

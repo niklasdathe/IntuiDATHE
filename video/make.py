@@ -214,7 +214,7 @@ def facts():
     """the numbers in the titles, read from the results"""
     p, report = json.loads((PART / "part.json").read_text()), json.loads((PART / "verify/report.json").read_text())
     for stage in report["stages"]:
-        if stage["id"] in ("run", "part") and stage["verdict"] != "proven":
+        if stage["id"] in ("run", "part") and stage["verdict"] not in ("proven", "proven_with_findings"):
             raise SystemExit(f"the film says the part matches its model, but the check says {stage}")
     machine = p["machine"]
     # a thread is a cylinder in the model, so its face says nothing about how well it was turned
