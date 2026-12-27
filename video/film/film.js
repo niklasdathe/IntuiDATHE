@@ -3,6 +3,7 @@ import { previewScenes } from './preview.js';
 // one picture after another, so every render of the same material is the same film.
 import { Stage } from './stage.js';
 import { sketch } from './sketch.js';
+import { sensorPicture } from './sensor.js';
 
 const $ = id => document.getElementById(id);
 const json = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
@@ -44,11 +45,28 @@ function frameOf(shot, t, seconds) {
   return Math.min(shot.frames - 1, Math.floor(t * rate * shot.fps));
 }
 
+// in plain words: what each kind of tool of the standard set is for
+const JOBS = { parting: 'Grooves and cuts off', boring: 'Bores to size', turning: 'Turns the outside', centre: 'Centres long parts', drill: 'Drills', threading: 'Threads outside', threading_in: 'Threads inside' };
+const tool = n => `<b>${JOBS[n.name] ?? n.name}</b><span>T${n.tool}</span><span>${n.count.join(' of ')}</span>`;
+// the numbers of the recorded run at this moment, and how fast its time passes here
+function pace(rate) {
+  if (rate < 0.9) return `Slow motion 1:${Math.round(1 / rate)}`;
+  return rate < 1.15 ? 'Real time' : `${rate < 10 ? rate.toFixed(1).replace('.0', '') : Math.round(rate)} × faster`;
+}
+function cutting(n) {
+  const chips = [`<span class="time">${pace(n.rate)}</span>`, `<span>T${n.op.tool}</span>`, `<span>${Math.round(n.rpm / 10) * 10} rpm</span>`];
+  if (n.row && !/thread/i.test(n.op.kind)) chips.push(`<span>${n.row.feed.toFixed(2)} mm per turn</span>`);
+  return `<b>${n.op.kind}</b>${chips.join('')}`;
+}
+
 const kinds = {
   async sketch(s, t) { show('paper'); sketch($('paper').getContext('2d'), stage.outline, t / s.s, preview); },
   async revolve(s, t) { show('gl'); stage.revolve(t, s.s); },
   async lathe(s, t) {
-    show('gl'); stage.lathe(s, t);
+    show('gl');
+    const now = stage.lathe(s, t);
+    if (now?.name) { $('hud').hidden = false; $('hud').innerHTML = now.count ? tool(now) : cutting(now); }
+    if (now && 'beam' in now) { $('sensor').hidden = false; $('sensor').style.opacity = ease((t - 0.8) / 0.5); sensorPicture($('sensor').getContext('2d'), stage.scan, stage.cut.length, now.beam, now.on); }
     if (s.facts) {
       $('facts').hidden = false;
       $('facts').innerHTML = s.facts.map((f, i) => { const k = ease((t - 1.6 - i * 0.55) / 0.45); return `<div style="opacity:${k};transform:translateX(${(k - 1) * 30}px)">${fill(f)}</div>`; }).join('');
@@ -56,6 +74,7 @@ const kinds = {
   },
   async curtain(s, t) { show('gl'); stage.scanDetail(t, s.s); },
   async pawn(s, t) { show('gl'); stage.pawns(t, s.s); },
+  async parts(s, t) { show('gl'); stage.finished(t, s.s); },
   async app(s, t) {
     show('app');
     const shot = shots[s.shot], f = frameOf(shot, t, s.s), W = 1520, H = 855;
@@ -70,6 +89,10 @@ const kinds = {
     for (let i = f; i >= Math.max(0, f - 14); i--) if (shot.pointer[i][2]) { since = f - i; break; }
     $('ring').style.transform = `translate(${x}px,${y}px) scale(${0.5 + since / 14})`;
     $('ring').style.opacity = Math.max(0, 1 - since / 14);
+    if (s.checks) {
+      $('checks').hidden = false;
+      $('checks').innerHTML = s.checks.map((c, i) => { const k = ease((t - 0.7 - i * beat) / 0.35); return `<div style="opacity:${k};transform:translateX(${(1 - k) * 40}px)"><i></i>${fill(c)}</div>`; }).join('');
+    }
   },
   async cards(s, t) {
     show('cards');
@@ -96,7 +119,7 @@ window.duration = at;
 window.scenes = story.scenes.map(s => ({ id: s.id, from: s.from, s: s.s }));
 window.draw = async time => {
   const i = Math.max(0, story.scenes.findLastIndex(s => s.from <= time + 1e-6)), s = story.scenes[i], t = Math.max(0, time - s.from);
-  $('facts').hidden = true;
+  for (const n of ['facts', 'hud', 'sensor', 'checks']) $(n).hidden = true;
   await kinds[s.kind](s, t);
   // pictures of the same kind of scene are cut, all others fade through the background
   const soft = n => n && !(n.kind === s.kind && ['lathe', 'app'].includes(s.kind));
@@ -107,13 +130,14 @@ window.draw = async time => {
   const words = !['end', 'sketch'].includes(s.kind), k = Math.min(ease((t - 0.15) / 0.4), ease((s.s - t) / 0.2));
   $('words').style.opacity = words ? k : 0;
   $('words').style.transform = `translateY(${(1 - ease((t - 0.15) / 0.5)) * 18}px)`;
-  $('words').classList.toggle('low', ['curtain', 'lathe', 'pawn', 'revolve', 'sketch'].includes(s.kind));
+  $('words').classList.toggle('low', ['curtain', 'lathe', 'parts', 'pawn', 'revolve', 'sketch'].includes(s.kind));
   $('head').textContent = words ? fill(s.head) : '';
   $('sub').textContent = words ? fill(s.sub ?? '') : '';
   $('sub').style.opacity = ease((t - 0.55) / 0.4);
-  $('shade').style.opacity = ['curtain', 'lathe', 'pawn'].includes(s.kind) ? o : 0;
+  $('shade').style.opacity = ['curtain', 'lathe', 'parts', 'pawn'].includes(s.kind) ? o : 0;
   $('tag').classList.toggle('top', s.kind === 'app');
   $('tag').textContent = s.tag ?? '';
+  for (const n of ['hud', 'facts']) $(n).style.opacity = o;
   $('tag').style.opacity = Math.min(ease(t / 0.3), ease((s.s - t) / 0.2));
 };
 window.ready = true;

@@ -24,7 +24,7 @@ CHORDS = [(38, (53, 57, 60, 64)), (34, (53, 57, 58, 62)), (41, (52, 57, 60, 65))
 QUIET, LIGHT = dict(pad=1, pluck=.5, bright=.25), dict(pad=.9, bass=.7, pluck=.9, hat=.4, bright=.45)
 DRIVE = dict(pad=.7, bass=1, pluck=.9, kick=.9, hat=.7, clap=.6, bright=.6)
 FULL = dict(pad=.9, bass=1, pluck=1, kick=1, hat=1, clap=1, bright=1)
-PLAY = {"sketch": QUIET, "revolve": LIGHT, "app": DRIVE, "lathe": FULL, "cards": FULL, "pawn": dict(pad=1, bass=.6, pluck=.8, bright=.7), "end": dict(pad=1, pluck=.4, bright=.4)}
+PLAY = {"sketch": QUIET, "revolve": LIGHT, "app": DRIVE, "lathe": FULL, "cards": FULL, "pawn": dict(pad=1, bass=.6, pluck=.8, bright=.7), "parts": dict(pad=1, bass=.8, pluck=.9, hat=.5, bright=.8), "end": dict(pad=1, pluck=.4, bright=.4)}
 BREAK = {"scan": dict(pad=1, bass=.6, pluck=.8, hat=.5, bright=.5)}   # scenes with their own mood, by id
 
 freq = lambda note: 440 * 2 ** ((note - 69) / 12)

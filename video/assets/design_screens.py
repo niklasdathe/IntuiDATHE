@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 VIDEO = Path(__file__).resolve().parents[1]
 OUT = VIDEO / "work/design"
 OUT.mkdir(exist_ok=True, parents=True)
-STORY = json.loads((VIDEO / "story.json").read_text())
+STORY = json.loads((VIDEO / "story-design.json").read_text())
 CAM = VIDEO.parent / "IntuiCAM/docs/images"
 GUI = VIDEO.parent / "IntuiGUI/docs/images"
 # Camera targets are fractions of the uncropped image.

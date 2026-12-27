@@ -20,7 +20,7 @@ out.mkdir(exist_ok=True, parents=True)
 W, H = 1280, 720
 info = json.loads(Path("work/lathe/lathe.json").read_text())
 mesh = np.memmap("work/lathe/lathe.bin", mode="r", dtype="<f4").reshape(-1, 6)
-story = json.loads(Path("story.json").read_text())
+story = json.loads(Path("story-design.json").read_text())
 profile = json.loads(
     subprocess.check_output(
         [

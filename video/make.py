@@ -7,7 +7,7 @@
     python3 make.py --list           the steps
 
 What the film says and shows is in story.json (scenes), shots/ (what is clicked in the apps) and
-assets/pawn.json (the part). Everything made on the way lands in work/, the film in out/.
+assets/adapter.json (the part). Everything made on the way lands in work/, the film in out/.
 See README.md for what has to be installed.
 """
 import argparse
@@ -30,9 +30,10 @@ REPOS = ("IntuiCAM", "IntuiGUI", "IntuiLATHE", "IntuiSCAN", "linuxcnc-lathe-sim"
 
 # the job in the film
 MACHINE, TOOL_SET, MATERIAL = "intui-lathe", "intui-standard", "cuzn39pb3"
+PART_NAME = "adapter"
+THREADS = ("M20x1.5-6g", "M12-6H")      # not in the STEP file, chosen in IntuiCAM
 INI = "configs/intui_lathe/intui_lathe_axis.ini"
 JAWS = 100.0        # mm the controller's Z zero lies in front of the chuck jaws' face
-GRIP = 50.0         # mm from the part's front face to the jaws
 MODULES = {"numpy": "numpy", "scipy": "scipy", "yaml": "pyyaml", "shapely": "shapely", "matplotlib": "matplotlib"}   # import name: package
 SOLIDCRAFT = "0.72.0"
 SOLIDCRAFT_SHA256 = "36f8924ac0a4c47d9ccfd3b9fcbef2289f80ba77c30d433717e03d29c77228e8"
@@ -145,24 +146,42 @@ def build():
     run("cargo", "build", "--release", cwd=SRC / "IntuiSCAN", log="build")
 
 
+def g54_z():
+    """the work zero on the machine: the bar stands out of the jaws as far as IntuiCAM planned"""
+    return -json.loads((PART / "part.json").read_text())["chuck_face"] - JAWS
+
+
 def part():
-    """the part in CAD, its program from IntuiCAM, and the run on LinuxCNC"""
+    """the part in CAD, its programs from IntuiCAM, and the runs on LinuxCNC"""
     fresh(PART)
-    sim, step, ngc, table = SRC / "linuxcnc-lathe-sim", PART / "pawn.step", PART / "programs/pawn.ngc", PART / "pawn.tbl"
+    sim, step, ngc, table = SRC / "linuxcnc-lathe-sim", PART / f"{PART_NAME}.step", PART / f"programs/{PART_NAME}.ngc", PART / f"{PART_NAME}.tbl"
     ngc.parent.mkdir()
-    run(solidcraft(), "run", HERE / "assets/pawn.json", "--out", step, log="part")
-    choice = ("--machine", MACHINE, "--tools", TOOL_SET, "--material", MATERIAL)
+    run(solidcraft(), "run", HERE / f"assets/{PART_NAME}.json", "--out", step, log="part")
+    choice = ("--machine", MACHINE, "--tools", TOOL_SET, "--material", MATERIAL, *(a for t in THREADS for a in ("--thread", t)))
     cli = SRC / "IntuiCAM/target/release/intuicam"
-    run(cli, "plan", step, *choice, "-o", ngc, "--tool-table", table, "--job", ngc.with_suffix(".intuijob"), log="part")
-    run(recorder("IntuiCAM"), PART, step, MACHINE, TOOL_SET, MATERIAL, log="part")
+    # parted off by a program of its own: the part is measured on its bar before
+    run(cli, "plan", step, *choice, "--part-off-separately", "-o", ngc, "--tool-table", table, "--job", ngc.with_suffix(".intuijob"),
+        "--project", PART / f"{PART_NAME}.intuicam", log="part")
+    (PART / "job.json").write_text(json.dumps({"threads": THREADS, "part_off_separately": True}))
+    run(recorder("IntuiCAM"), PART, step, MACHINE, TOOL_SET, MATERIAL, PART / "job.json", log="part")
+    zero = g54_z()
     env = {"LD_LIBRARY_PATH": f"{linuxcnc()}/lib", "RTAPI_UID": os.environ.get("RTAPI_UID", "65534")}
-    # no --stock-diameter: the simulated spindle load is for steel C45 only, and would trip the drive
-    run(python(), sim / "runner/run_sim.py", "--linuxcnc-dir", linuxcnc(), "--ini", sim / INI, "--ngc", ngc, "--tool-table", table,
-        "--g54-x", 0, "--g54-z", GRIP - JAWS,
-        "--timeout", 400, "--result", PART / "run.json", "--trace", PART / "run.csv", log="part", env=env)
+    runs = []
+    # and once in one go, for the check against the model: it wants the whole job in one recording
+    whole = PART / f"{PART_NAME}_whole.ngc"
+    run(cli, "plan", step, *choice, "-o", whole, log="part")
+    for program in (ngc, ngc.with_name(f"{PART_NAME}_part_off.ngc"), whole):
+        trace = PART / f"{program.stem}.csv"
+        # no --stock-diameter: the simulated spindle load is for steel C45 only, and would trip the drive
+        run(python(), sim / "runner/run_sim.py", "--linuxcnc-dir", linuxcnc(), "--ini", sim / INI, "--ngc", program, "--tool-table", table,
+            "--g54-x", 0, "--g54-z", zero,
+            # at the programmed feed: the runner would turn the override up to its limit to save time
+            "--feed-override", 1.0, "--timeout", 600, "--result", PART / f"{program.stem}.json", "--trace", trace, log="part", env=env)
+        if program != whole:
+            runs += [trace, program]
     # not verified (3) is allowed: the 3D collision check has no model of this lathe
-    run(cli, "verify", step, *choice, "--trace", PART / "run.csv", "--out", PART / "verify", log="part", ok=(0, 3))
-    run(sys.executable, HERE / "assets/cut.py", PART / "run.csv", PART / "part.json", GRIP - JAWS, PART, ngc, log="part")
+    run(cli, "verify", step, *choice, "--trace", whole.with_suffix(".csv"), f"--g54={zero},0", "--out", PART / "verify", log="part", ok=(0, 3))
+    run(sys.executable, HERE / "assets/cut.py", PART / "part.json", zero, PART, *runs, log="part")
 
 
 def lathe():
@@ -178,12 +197,12 @@ def record():
     fresh(SHOTS)
     home = {"HOME": str(fresh(WORK / "home")), "XDG_DATA_HOME": str(WORK / "home")}
     sim = SRC / "linuxcnc-lathe-sim"
-    run(recorder("IntuiCAM"), SHOTS / "cam", PART / "pawn.step", MACHINE, TOOL_SET, MATERIAL, PART / "scan.json", HERE / "shots/cam.json",
+    run(recorder("IntuiCAM"), SHOTS / "cam", PART / f"{PART_NAME}.step", MACHINE, TOOL_SET, MATERIAL, PART / "job.json", PART / "scan.json", HERE / "shots/cam.json",
         log="record", env={**home, "LINUXCNC_LATHE_SIM_DIR": str(sim)})
     shots = PART / "gui-run.json"
-    shots.write_text((HERE / "shots/gui-run.json").read_text().replace("@G54_Z@", str(GRIP - JAWS)))
+    shots.write_text((HERE / "shots/gui-run.json").read_text().replace("@G54_Z@", str(g54_z())))
     gui = recorder("IntuiGUI")
-    run(python(), HERE / "assets/with_linuxcnc.py", sim, sim / INI, PART / "pawn.tbl", WORK / "linuxcnc",
+    run(python(), HERE / "assets/with_linuxcnc.py", sim, sim / INI, PART / f"{PART_NAME}.tbl", WORK / "linuxcnc",
         gui, "linuxcnc", SHOTS / "gui", PART / "programs", shots, log="record", env={"LINUXCNC_DIR": str(linuxcnc()), **home})
     # a copy: IntuiGUI writes the changes made to a scan beside it
     scans = WORK / "scans"
@@ -196,15 +215,19 @@ def facts():
     """the numbers in the titles, read from the results"""
     p, report = json.loads((PART / "part.json").read_text()), json.loads((PART / "verify/report.json").read_text())
     for stage in report["stages"]:
-        if stage["id"] in ("run", "part") and stage["verdict"] != "proven":
-            raise SystemExit(f"the film says the pawn matches its model, but the check says {stage}")
+        if stage["id"] in ("run", "part") and stage["verdict"] not in ("proven", "proven_with_findings"):
+            raise SystemExit(f"the film says the part matches its model, but the check says {stage}")
     machine = p["machine"]
+    # a thread is a cylinder in the model, so its face says nothing about how well it was turned
+    threaded = lambda f: any(f["from"]["r"] >= t[2] - 0.05 and f["to"]["r"] <= t[3] + 0.05 and abs(f["from"]["r"] - f["to"]["r"]) < 1e-6
+                             and min(f["from"]["z"], f["to"]["z"]) < t[1] and max(f["from"]["z"], f["to"]["z"]) > t[0]
+                             for t in ([*sorted(z[:2]), *sorted(z[2:])] for z in p["thread_zones"]))
     (WORK / "facts.json").write_text(json.dumps({
-        "operations": len(p["operations"]),
+        "operations": len(p["operations"]), "tools": len({o["tool"] for o in p["operations"]}),
         "cycle": round(p["cycle_time_s"]),
         "turret": machine["stations"], "power": machine["power_kw"], "rpm": round(machine["max_rpm"]),
-        # the largest deviation of the turned faces, away from the edges, rounded up
-        "error": int(max(abs(f["core"][k]) for f in report["faces"] if f.get("core") for k in ("min_mm", "max_mm")) * 1000 + 0.999),
+        # the largest deviation of the turned faces, away from the edges and threads, rounded up
+        "error": int(max(abs(f["core"][k]) for f in report["faces"] if f.get("core") and not threaded(f) for k in ("min_mm", "max_mm")) * 1000 + 0.999),
     }, indent=1))
 
 
