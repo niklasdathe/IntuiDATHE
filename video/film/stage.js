@@ -1,4 +1,6 @@
 // The 3D scenes: the lathe from its CAD, moved by the recorded LinuxCNC run, and the part.
+import { Piece, Stock } from './bar.js';
+import { chipShape, chipTable, flying } from './chips.js';
 import { lightCurtain } from './curtain.js';
 import { radiusAt } from './profile.js';
 import * as THREE from 'three';
@@ -8,13 +10,36 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const mix = (a, b, k) => a + (b - a) * k;
-const rand = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const get = (u, how = 'json') => fetch(u).then(r => { if (!r.ok) throw Error(u); return r[how](); });
 
 const BRASS = { color: 0xf3cd7c, metalness: 1, roughness: 0.27 };
 // looks only: which bodies shine; every other finish comes with the CAD
 const BRIGHT = /rail|screw|ball|chuck|turret_disc|spindle_shaft|quill|nut|bar$|arm|dial_ring|name_plate|^t:(wedge|shaft|tool)/;
 const GLOSS = /glass|bezel|balls|knob|stop_button/;
+
+const TURRET = 0.4;          // s shown for one tool change; the run changes tools at once
+// cameras: from, to, what they look at (from the middle of the part, or from its front face), angle
+const VIEWS = {
+  wide: [V(175, 120, 250), V(135, 95, 235), V(4, 3, 0), 26],
+  close: [V(80, 62, 132), V(58, 70, 124), V(8, 2, 0), 26],
+  finish: [V(100, 50, 215), V(20, 74, 200), V(4, 1, 0), 24],
+  thread: [V(62, 48, 104), V(44, 58, 98), V(9, 3, 0), 26],
+  mouth: [V(92, 120, 150), V(62, 126, 142), V(-6, 0, 0), 25],
+  off: [V(40, 105, 215), V(85, 95, 190), V(2, -4, 0), 26],
+};
+
+// a short piece of chip, curled across its width (x: width, the arc lies in y and z)
+function curl({ width, thickness, length }) {
+  const R = Math.max(0.9, length * 0.45), a = length / R, N = 7, pos = [], idx = [];
+  for (let j = 0; j <= N; j++) { const w = -a / 2 + a * j / N; for (const r of [R, R - thickness]) for (const x of [-width / 2, width / 2]) pos.push(x, r * Math.sin(w), r * Math.cos(w) - R); }
+  const quad = (p, q, r, s) => idx.push(p, q, r, q, s, r);
+  for (let j = 0; j < N; j++) { const p = j * 4, q = p + 4; quad(p, p + 1, q, q + 1); quad(p + 2, q + 2, p + 3, q + 3); quad(p, q, p + 2, q + 2); quad(p + 1, p + 3, q + 1, q + 3); }
+  quad(0, 2, 1, 3); quad(N * 4, N * 4 + 1, N * 4 + 2, N * 4 + 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();
+  return flat;
+}
 
 export class Stage {
   constructor(canvas) {
@@ -29,18 +54,19 @@ export class Stage {
   }
 
   async load() {
-    const [part, lathe, cut, mesh, stock, motion] = await Promise.all([
+    const [part, lathe, cut, mesh, stock, motion, threads, scan] = await Promise.all([
       get('/work/part/part.json'), get('/work/lathe/lathe.json'), get('/work/part/cut.json'),
-      get('/work/lathe/lathe.bin', 'arrayBuffer'), get('/work/part/stock.bin', 'arrayBuffer'), get('/work/part/motion.bin', 'arrayBuffer')]);
-    this.outline = (part.finished ?? part.profile).outer.map(p => [p.z, p.r]);
-    this.cut = cut; this.info = lathe;
-    this.stock = new Float32Array(stock); this.motion = new Float32Array(motion);
+      get('/work/lathe/lathe.bin', 'arrayBuffer'), get('/work/part/stock.bin', 'arrayBuffer'), get('/work/part/motion.bin', 'arrayBuffer'),
+      get('/work/part/threads.bin', 'arrayBuffer'), get('/work/part/scan.json')]);
+    this.cut = cut; this.info = lathe; this.scan = scan;
+    this.stock = new Stock(cut, new Float32Array(stock), new Float32Array(threads)); this.motion = new Float32Array(motion);
+    this.chipTable = chipTable(cut, this.motion);
     this.operations = part.operations;
     this.screen = await new THREE.TextureLoader().loadAsync('/work/shots/gui/start/00000.jpg');
     this.screen.colorSpace = THREE.SRGBColorSpace;
     this.screen.anisotropy = 8;
     this.buildLathe(lathe, new Float32Array(mesh));
-    this.buildPart();
+    this.buildTurned();
   }
 
   set(at, to, fov = 30) {
@@ -80,7 +106,7 @@ export class Stage {
     const batches = new Map();
     for (const b of info.bodies) {
       const glass = b.opacity < 1, look = GLOSS.test(b.name) ? 'gloss' : BRIGHT.test(b.name) ? 'bright' : 'paint';
-      const alone = b.stretch || /^scan|^lid|window|name_plate|glass/.test(b.name);
+      const alone = b.stretch || b.name === 'chuck' || /^scan|^lid|window|name_plate|glass/.test(b.name);
       const key = alone ? b.name : [b.moves, b.color, look].join();
       if (!batches.has(key)) batches.set(key, { b, look, glass, alone, ranges: [] });
       batches.get(key).ranges.push(b);
@@ -126,30 +152,47 @@ export class Stage {
     this.shop.add(frame);
     this.frame = frame;
 
-    // the bar in the chuck, its shape taken from the run
-    const SEG = 72, N = this.cut.bins;
-    this.seg = SEG; this.rows = N + 1;
-    this.barGeo = new THREE.BufferGeometry();
-    this.barGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.rows * SEG * 3), 3));
-    this.barGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.rows * SEG * 3), 3));
-    const index = [];
-    for (let i = 0; i < this.rows - 1; i++) for (let j = 0; j < SEG; j++) { const p = i * SEG + j, q = i * SEG + (j + 1) % SEG; index.push(p, q, p + SEG, q, q + SEG, p + SEG); }
-    this.barGeo.setIndex(index);
+    // the bar in the chuck, its shape taken from the run; the part is a piece of its own, which
+    // falls once it is cut through
+    const { bins, z0, dz, length, bar: R } = this.cut, last = this.stock.outer(this.cut.frames - 1), hole = this.stock.inner(this.cut.frames - 1);
     this.brass = new THREE.MeshPhysicalMaterial({ ...BRASS, side: THREE.DoubleSide });
-    this.bar = new THREE.Mesh(this.barGeo, this.brass);
-    this.bar.castShadow = this.bar.receiveShadow = true;
-    this.bar.frustumCulled = false;
-    frame.add(this.bar);
-    const inJaws = new THREE.Mesh(new THREE.CylinderGeometry(this.cut.bar, this.cut.bar, 60, SEG), this.brass);
+    const section = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.25, roughness: 0.75, side: THREE.DoubleSide });
+    let split = Math.round((-length - z0) / dz);
+    while (split > 0 && last[split] > hole[split] + 0.01) split--;
+    this.split = split;
+    this.left = new Piece(this.stock, 0, split, this.brass, section, z => this.toLathe(z));
+    this.turned = new Piece(this.stock, split, bins - 1, this.brass, section, z => this.toLathe(z));
+    frame.add(this.left.group, this.turned.group);
+    // from which picture on the part is free
+    this.free = 0;
+    while (this.free < this.cut.frames && this.stock.outer(this.free)[split] > this.stock.inner(this.free)[split] + 0.01) this.free++;
+    const inJaws = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 60, 72), this.brass);
     inJaws.rotation.x = Math.PI / 2;
-    inJaws.position.z = this.toLathe(this.cut.z0) - 30;
+    inJaws.position.z = this.toLathe(z0) - 30;
     frame.add(inJaws);
 
-    // chips, thrown off the edge
-    const chip = new THREE.TorusGeometry(1.1, 0.2, 5, 12, 4.4);
-    this.chips = new THREE.InstancedMesh(chip, new THREE.MeshStandardMaterial({ ...BRASS, roughness: 0.35 }), 500);
-    this.chips.frustumCulled = false; this.chips.castShadow = true;
-    frame.add(this.chips);
+    // against gravity, in the lathe's frame
+    this.up = [s, c, 0];
+    this.chipLooks = new THREE.MeshStandardMaterial({ ...BRASS, roughness: 0.3, side: THREE.DoubleSide });
+    this.chips = new Map(); this.frameGroup = frame;
+
+    // jaws turning too fast to see: the room they sweep, between solid and air
+    const chuck = this.bodies.chuck;
+    if (chuck) {
+      const p = chuck.geometry.attributes.position, at = q => Math.hypot(p.getX(q), p.getY(q));
+      let body = 0, wide = 0, step = 0;
+      for (let q = 0; q < p.count; q++) body = Math.max(body, at(q));
+      let end = 0;
+      for (let q = 0; q < p.count; q++) if (at(q) > body - 1) end = Math.max(end, p.getZ(q));
+      for (let q = 0; q < p.count; q++) if (p.getZ(q) > end + 1) { wide = Math.max(wide, at(q)); }
+      for (let q = 0; q < p.count; q++) if (at(q) > wide - 1 && p.getZ(q) < info.jaw_z - 1) step = Math.max(step, at(q) < body - 1 ? p.getZ(q) : 0);
+      const ring = (r, from, to, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, to - from, 96), mat); m.rotation.x = Math.PI / 2; m.position.z = (from + to) / 2; return m; };
+      const steel = chuck.material.clone(), haze = chuck.material.clone();
+      Object.assign(haze, { transparent: true, opacity: 0.3, depthWrite: false });
+      this.blur = new THREE.Group();
+      this.blur.add(ring(body, 0, end, steel), ring(wide, end, Math.max(end + 1, step), haze), ring(R + 13.5, end, info.jaw_z, haze));
+      frame.add(this.blur); this.blur.visible = false;
+    }
   }
 
   // part Z -> Z from the spindle nose: the controller's zero is 100 mm in front of the jaws
@@ -163,15 +206,36 @@ export class Stage {
     return Math.max(0, at(s => s.kind === (/part|groov/i.test(kind) ? 'parting' : /thread/i.test(kind) ? 'threading' : 'turning')));
   }
 
+  // the turret station at `time`, on its way from one to the next just after a tool change
+  index(time, tool) {
+    const i = Math.min(this.cut.frames - 1, Math.floor(time / this.cut.step)), W = 6;
+    let from = i;
+    while (from > 0 && i - from < TURRET / this.cut.step && this.motion[from * W + 2] === tool) from--;
+    const before = this.motion[from * W + 2], to = this.station(tool);
+    if (!before || before === tool) return to;
+    const a = this.station(before), way = ((to - a + 12) % 8) - 4;
+    return a + way * smooth((time - (from + 1) * this.cut.step) / TURRET);
+  }
+
   // everything on the machine at `time` seconds of the run
-  pose(time) {
-    const f = Math.min(this.cut.frames - 1.001, Math.max(0, time / this.cut.step)), i = Math.floor(f), k = f - i, m = this.motion;
-    const at = j => mix(m[i * 5 + j], m[(i + 1) * 5 + j], k), x = at(0), z = at(1) + 100 + this.info.jaw_z, tool = m[i * 5 + 2] || m[(i + 40) * 5 + 2];
-    const n = this.station(tool), tip = this.info.stations[n].tip;
+  pose(time, { open = false, chips = true, slow = false } = {}) {
+    const f = Math.min(this.cut.frames - 1.001, Math.max(0, time / this.cut.step)), i = Math.floor(f), k = f - i, m = this.motion, W = 6;
+    const at = j => mix(m[i * W + j], m[(i + 1) * W + j], k), x = at(0), z = this.toLathe(0) - this.cut.g54 + at(1);
+    let next = i;
+    while (!m[next * W + 2] && next < this.cut.frames - 1) next++;
+    const tool = m[next * W + 2] || 1, n = this.index(time, tool), tip = this.info.stations[this.station(tool)].tip;
+    const turns = at(3), fast = Math.abs(at(4)) / 60;
     this.slides(x + tip[0] - this.info.tip_r, z - tip[1], n);
-    this.turnBar(i);
-    this.throwChips(time);
-    return { x, z, tool };
+    this.turnBar(i, turns, open);
+    this.throwChips(chips ? time : null);
+    // free, the part keeps turning and falls
+    const free = Math.max(0, time - this.free * this.cut.step), g = this.turned.group;
+    g.position.set(-this.up[0] * 4905 * free * free, -this.up[1] * 4905 * free * free, 0);
+    this.g.spindle.rotation.z = turns * 2 * Math.PI;
+    if (this.blur) { this.blur.visible = !slow && fast > 2; this.bodies.chuck.visible = !this.blur.visible; }
+    const row = this.chipTable.rows[this.chipTable.rowOf[Math.min(this.cut.frames - 1, i + 1)]];
+    const op = this.cut.operations.findLast(o => o.from <= time + 0.05) ?? this.cut.operations[0];
+    return { x, z, tool, op, rpm: Math.abs(at(4)), row };
   }
 
   slides(x, z0, station) {
@@ -185,97 +249,134 @@ export class Stage {
     }
   }
 
-  turnBar(i) {
-    const { bins: N, z0, dz } = this.cut, S = this.seg, r = this.stock.subarray(i * N, (i + 1) * N);
-    const pos = this.barGeo.attributes.position, nor = this.barGeo.attributes.normal;
-    // the front end closes on the axis
-    let last = N - 1;
-    while (last > 0 && r[last] < 0.05) last--;
-    for (let q = 0; q < this.rows; q++) {
-      const e = Math.min(q, last), rad = q > last ? 0 : r[e], z = this.toLathe(z0 + e * dz);
-      const a = r[Math.max(0, e - 1)], b = q > last ? 0 : r[Math.min(last, e + 1)], slope = q > last ? 1e3 : -(b - a) / (2 * dz), l = Math.hypot(1, slope);
-      for (let j = 0; j < S; j++) {
-        const w = j / S * 2 * Math.PI, c = Math.cos(w), s = Math.sin(w), o = (q * S + j) * 3;
-        pos.array[o] = rad * c; pos.array[o + 1] = rad * s; pos.array[o + 2] = z;
-        nor.array[o] = c / l; nor.array[o + 1] = s / l; nor.array[o + 2] = slope / l;
-      }
-    }
-    this.barRadii = r;
-    pos.needsUpdate = nor.needsUpdate = true;
+  turnBar(i, turns, open) {
+    this.left.update(i, turns, open); this.turned.update(i, turns, open);
+    this.now = { i, turns };
   }
 
-  // chips leave where the bar is being cut, one every 12 ms of the film, and fall
+  // the chips in the air, from the run (chips.js)
   throwChips(time) {
-    const { frames, step, bins, dz } = this.cut, m = this.motion, M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), rate = this.rate ?? 4, life = 0.75;
-    const now = time / rate, every = 0.012;
-    let n = 0;
-    for (let b = Math.floor(now / every); b * every > now - life && b > 0 && n < 500; b--) {
-      const born = b * every, i = Math.floor(born * rate / step), age = now - born;
-      if (i < 1 || i >= frames - 1) continue;
-      let gone = 0;
-      for (let q = 0; q < bins; q += 4) gone += this.stock[(i - 1) * bins + q] - this.stock[(i + 1) * bins + q];
-      if (gone * dz * 4 < 0.02) continue;
-      const a = rand(b), c = rand(b + .3), d = rand(b + .7), up = 90 + 160 * a, out = 60 + 150 * c, side = -40 + 130 * d;
-      // X up-and-back, Y up-and-front in the lathe's frame; gravity pulls along both
-      const fall = -1500 * age * age / 2 * Math.SQRT1_2;
-      E.set(age * 21 * a + b, age * 17 * c, age * 19 * d);
-      M.compose(V(m[i * 5] + (up - out) * age * Math.SQRT1_2 + fall, (up + out) * age * Math.SQRT1_2 + fall, m[i * 5 + 1] + 100 + this.info.jaw_z + side * age), Q.setFromEuler(E), V(1, 1, 1).multiplyScalar(0.5 + 0.8 * d));
-      this.chips.setMatrixAt(n++, M);
-    }
-    this.chips.count = n;
-    this.chips.instanceMatrix.needsUpdate = true;
+    for (const c of this.chips.values()) c.count = 0;
+    if (time === null) return;
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), axis = V(0, 0, 0), jaw = this.toLathe(0) - this.cut.g54 - 100;
+    flying(this.chipTable, this.cut, this.motion, time, this.up, (z, part) => part ? this.toLathe(z) : z - this.cut.g54 + this.toLathe(0), c => {
+      if (Math.hypot(...c.p) > 420 || c.p[2] < jaw - 60) return;
+      const w = Math.max(0.1, Math.round(c.row.width * 5) / 5), h = Math.max(0.04, Math.round(c.row.h * 25) / 25), key = `${w} ${h}`;
+      let mesh = this.chips.get(key);
+      if (!mesh) {
+        mesh = new THREE.InstancedMesh(curl(chipShape({ width: w, h }, 1)), this.chipLooks, 1500);
+        mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true;
+        this.chips.set(key, mesh); this.frameGroup.add(mesh);
+      }
+      if (mesh.count >= 1500) return;
+      axis.set(...c.axis).normalize(); Q.setFromAxisAngle(axis, c.spin * c.age + c.n);
+      mesh.setMatrixAt(mesh.count++, M.compose(V(...c.p), Q, V(1, c.size, c.size)));
+    });
+    for (const c of this.chips.values()) c.instanceMatrix.needsUpdate = true;
+  }
+
+  // the run's time shown at t seconds of a scene: slow motion from a point of the operation, or
+  // the stretch between two points in the scene's length. `rate` is run seconds per film second.
+  clock(scene, t) {
+    const ops = this.cut.operations.filter(o => o.kind === scene.op);
+    if (!ops.length) throw Error(`the run has no operation "${scene.op}": ${this.cut.operations.map(o => o.kind)}`);
+    const o = ops[Math.min(scene.nth ?? 0, ops.length - 1)], span = o.to - o.from, [a, b] = scene.part ?? [0, 1];
+    if (scene.slow) return { time: (scene.free ? this.free * this.cut.step - 0.02 : o.from + span * a) + t / scene.slow, rate: 1 / scene.slow, op: o };
+    const from = o.from + span * a - 0.15, to = o.from + span * b + 0.1;
+    return { time: mix(from, to, t / scene.s), rate: (to - from) / scene.s, op: o };
   }
 
   lathe(scene, t) {
-    const b = this.bodies, inside = scene.view !== 'reveal', k = t / scene.s, key = this.shop.userData.key;
+    const b = this.bodies, inside = scene.view !== 'reveal', k = t / scene.s, key = this.shop.userData.key, scanning = scene.view === 'scan';
     for (const n of ['lid', 'window', 'window_frame', 'name_plate', 'lid_bar', 'lid_balls']) if (b[n]) b[n].visible = !inside;
-    for (const n in b) if (n.startsWith('scan')) b[n].visible = scene.view !== 'rough' && scene.view !== 'finish' && scene.view !== 'partoff';
-    if (b.scan_beam) b.scan_beam.visible = scene.view === 'scan';
-    this.brass.color.set(BRASS.color);
-    const jaw = this.info.jaw_z, part = this.toLathe(0), mid = this.toLathe(-this.cut.length / 2);
+    for (const n in b) if (n.startsWith('scan')) b[n].visible = !inside || scanning;
+    if (b.scan_beam) b.scan_beam.visible = scanning;
+    if (this.glow) this.glow.visible = scanning;
+    this.turned.group.position.set(0, 0, 0);
+    const part = this.toLathe(0), mid = this.toLathe(-this.cut.length / 2);
     // close up, the machine behind the cut sinks into the dark
-    Object.assign(this.shop.fog, scene.view === 'scan' ? { near: 420, far: 1500 } : inside ? { near: 230, far: 900 } : { near: 3200, far: 8000 });
-    this.renderer.toneMappingExposure = inside ? 0.72 : 0.95;
+    Object.assign(this.shop.fog, scanning ? { near: 420, far: 1500 } : scene.view === 'tools' ? { near: 420, far: 1300 } : inside ? { near: 230, far: 900 } : { near: 3200, far: 8000 });
+    this.shop.environmentIntensity = inside ? 0.34 : 0.55;
+    this.renderer.toneMappingExposure = inside ? 0.86 : 0.95;
     const light = (size, to) => { Object.assign(key.shadow.camera, { left: -size, right: size, top: size, bottom: -size }); key.shadow.camera.updateProjectionMatrix(); key.target.position.copy(to); key.position.copy(to).add(V(-420, 900, 760)); key.target.updateMatrixWorld(); };
+    let hud = null;
 
     if (scene.view === 'reveal') {
-      this.chips.count = 0; this.rate = 1;
-      this.pose(0); this.chips.count = 0; this.slides(55, 300, 2);
+      this.pose(0, { chips: false }); this.slides(55, 300, 2);
+      this.g.spindle.rotation.z = 0.5;
       this.g.lid.rotation.z = -smooth((k - 0.52) / 0.36) * 78 * Math.PI / 180 * (this.lidSign ?? 1);
       const a = mix(-0.62, 0.30, smooth(k)), d = mix(2700, 2250, smooth(k)), c = V(180, 60, 0);
       this.set(V(c.x + Math.sin(a) * d, c.y + mix(420, 900, smooth((k - .3) / .6)), c.z + Math.cos(a) * d), c.add(V(-190, 45, 0)), 27);
       light(760, V(180, 0, 0));
-    } else if (scene.view === 'scan') {
-      this.turnBar(this.cut.operations.at(-1).from / this.cut.step | 0);
-      this.chips.count = 0;
-      // the beam runs along the finished part with the turret clear of it
-      const push = smooth(k / .36);
-      const beam = mix(part + 7, this.toLathe(-this.cut.length), smooth((k - .24) / .71));
-      if (b.scan_beam) {
-        const bin = Math.round((beam - part - this.cut.z0) / this.cut.dz);
-        b.scan_beam.position.z = beam;
-        b.scan_beam.material.uniforms.power.value = smooth((k - .12) / .12) * (1 - smooth((k - .94) / .06));
-        b.scan_beam.material.uniforms.radius.value = this.barRadii[bin] ?? 0;
+    } else if (scene.view === 'tools') {
+      // every tool of the turret comes to the work once
+      const order = this.info.stations.filter(Boolean).map(o => o.t), q = Math.min(order.length - 1e-6, k * order.length), n = Math.floor(q), f = q - n;
+      const at = o => this.station(order[o]), a = at(Math.max(0, n - 1)), way = n ? ((at(n) - a + 12) % 8) - 4 : 0;
+      this.pose(0, { chips: false });
+      this.slides(34, part + 62, a + way * smooth(f / 0.45));
+      const c = V(part + 60, 78, -78);
+      this.set(V(part - 60 + 40 * k, 175, 330), c, 34);
+      light(300, c);
+      hud = { tool: order[n], name: this.info.stations[at(n)].kind, count: [n + 1, order.length] };
+    } else if (scanning) {
+      // the scanner's own pace: the part turns while the beam runs along it, both sped up alike
+      const from = this.cut.operations.findLast(o => !/part/i.test(o.kind)).to, i = Math.min(this.cut.frames - 1, Math.ceil(from / this.cut.step) + 2);
+      const push = smooth(k / .36), beam = mix(part + 7, this.toLathe(-this.cut.length), smooth((k - .2) / .74));
+      this.throwChips(null);
+      const turns = t * 0.7;
+      this.turnBar(i, turns, false);
+      this.g.spindle.rotation.z = turns * 2 * Math.PI;
+      if (this.blur) { this.blur.visible = false; this.bodies.chuck.visible = true; }
+      const bin = Math.round((beam - part - this.cut.z0) / this.cut.dz), r = this.stock.radius(i, bin, Math.PI / 2, turns), on = smooth((k - .1) / .1) * (1 - smooth((k - .95) / .05));
+      b.scan_beam.position.z = beam;
+      b.scan_beam.material.uniforms.power.value = on;
+      b.scan_beam.material.uniforms.radius.value = r;
+      // where the light ends on the brass: the side towards the transmitter, up to the edge
+      if (!this.glow) { this.glow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x9dffb0, toneMapped: false, transparent: true, side: THREE.DoubleSide })); this.glow.frustumCulled = false; this.frame.add(this.glow); }
+      this.glow.visible = r > 0.5 && on > 0.02;
+      if (this.glow.visible) {
+        const pos = [], idx = [], end = Math.PI + Math.asin(Math.min(1, 8 / r));
+        for (let j = 0; j <= 48; j++) { const w = Math.PI / 2 + (end - Math.PI / 2) * j / 48; for (const e of [-0.22, 0.22]) pos.push((r + 0.03) * Math.cos(w), (r + 0.03) * Math.sin(w), beam + e); if (j) { const q = 2 * j; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); } }
+        this.glow.geometry.dispose(); this.glow.geometry = new THREE.BufferGeometry();
+        this.glow.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.glow.geometry.setIndex(idx);
+        this.glow.material.opacity = 0.9 * on;
       }
       this.slides(65, beam - this.info.beam_dz, this.station(this.motion[2] || 1));
-      const aim = V(mid + 8, 12, 0);
+      const aim = V(mid + 26, 6, 0);
       this.set(aim.clone().add(V(135 + 42 * push, 234 - 139 * push, 382 - 218 * push)), aim, 32);
       light(260, V(mid, 0, 0));
+      hud = { beam: beam - part, on };
     } else {
-      const ops = this.cut.operations.filter(o => o.kind === scene.op), from = ops[0].from - 0.4, to = ops.at(scene.view === 'rough' ? 0 : -1).to + (scene.view === 'partoff' ? 0.35 : 0.2);
-      this.rate = (to - from) / scene.s;
-      this.pose(mix(from, to, k));
-      const views = {
-        rough: [V(mid + 175, 120, 250), V(mid + 135, 95, 235), V(mid + 4, 3, 0), 26],
-        finish: [V(mid + 100, 50, 215), V(mid + 20, 74, 200), V(mid + 4, 1, 0), 24],
-        partoff: [V(mid + 40, 105, 215), V(mid + 85, 95, 190), V(mid + 2, 0, 0), 25],
-      }[scene.view];
-      this.set(views[0].clone().lerp(views[1], smooth(k)), views[2], views[3]);
-      light(170, V(mid, 0, 0));
+      const { time, rate, op } = this.clock(scene, t), at = this.pose(time, { open: scene.open, slow: rate < 0.2 });
+      const [p, q, to, fov] = VIEWS[scene.view], base = V(scene.view === 'mouth' ? part : mid, 0, 0);
+      this.set(p.clone().lerp(q, smooth(k)).add(base), to.clone().add(base), fov);
+      light(170, base);
+      hud = { ...at, op, rate, name: this.operations.find(o => o.tool === op.tool).tool_name };
     }
-    // the chuck turns too fast for a camera; it is shown slowed down
-    this.g.spindle.rotation.z = scene.view === 'reveal' ? 0.5 : t * (scene.view === 'scan' ? 0 : 11.3);
     this.renderer.render(this.shop, this.camera);
+    return hud;
+  }
+
+  // ---- the finished parts, as the run left them -------------------------------------------
+  buildTurned() {
+    const i = this.free > 0 && this.free < this.cut.frames ? this.free : this.cut.frames - 1;
+    this.turned.update(i, 0, false);
+    const g = this.turned.mesh.geometry.clone(), L = this.length = this.cut.length;
+    // standing on its front face would hide the thread: it stands on the wide end
+    g.translate(0, 0, L - this.toLathe(0)); g.rotateX(-Math.PI / 2);
+    const s = this.tray = this.studio(0, 210, 0x12161a, 0x1b2026);
+    s.fog.near = 300; s.fog.far = 850; s.environmentIntensity = 0.8;
+    const brass = new THREE.MeshPhysicalMaterial({ ...BRASS, roughness: 0.22, side: THREE.DoubleSide });
+    const put = (x, z, turn) => { const p = new THREE.Mesh(g, brass); p.position.set(x, 0, z); p.rotation.y = turn; p.castShadow = p.receiveShadow = true; s.add(p); return p; };
+    put(0, 0, 0);
+    for (let q = 1; q < 28; q++) { const row = Math.floor((q - 1) / 9), col = (q - 1) % 9 - 4; put(col * 40 + (row % 2) * 20, -52 - row * 42, q); }
+  }
+
+  finished(t, s) {
+    const k = smooth(t / s), a = mix(-0.5, 0.35, k), d = mix(105, 205, k), c = V(0, this.length * 0.46, 0);
+    this.set(V(Math.sin(a) * d, mix(58, 92, k), Math.cos(a) * d), c.add(V(mix(-10, -14, k), mix(-3, 2, k), 0)), 28);
+    this.renderer.toneMappingExposure = 1;
+    this.renderer.render(this.tray, this.camera);
   }
 
   // ---- the part alone -------------------------------------------------------------------

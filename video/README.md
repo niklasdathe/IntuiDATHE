@@ -22,7 +22,7 @@ from the checked-in 24 fps CAD preview. It skips that preview's separate scanner
 python3 assets/export_lathe.py ../IntuiLATHE work/lathe 13
 python3 assets/design_screens.py
 python3 assets/design_machine.py
-python3 film/music.py story.json work/design.wav
+python3 film/music.py story-design.json work/design.wav
 python3 assets/design_edit.py
 ```
 

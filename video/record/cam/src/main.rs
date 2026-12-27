@@ -1,9 +1,10 @@
 //! Films IntuiCAM planning and simulating the film's part, and writes the part's outline and
 //! plan for the film's own pictures (`part.json`).
 //!
-//!     film-intuicam <out dir> <part.step> <machine id> <tool set id> <material id> [<profile.json> <shots.json>]
+//!     film-intuicam <out dir> <part.step> <machine id> <tool set id> <material id> <job.json> [<profile.json> <shots.json>]
 //!
-//! Without a scanned profile and a shot list only the part is written.
+//! `job.json` holds what the part file does not say: `threads` by their names (`M20x1.5`) and
+//! whether to `part_off_separately`. Without a scanned profile and a shot list only the part is written.
 //!
 //! The app is IntuiCAM's own source, compiled in here unchanged.
 
@@ -34,7 +35,8 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use film::{Film, FPS};
 use intuicam_project::{Job, Settings};
-use intuicam_tooling::{builtin_materials, MachineProfile, Material, ToolLibrary};
+use intuicam_cam::ThreadRequest;
+use intuicam_tooling::{builtin_materials, MachineProfile, Material, MetricThread, ToolLibrary};
 
 /// The window, in points; drawn at twice that.
 const SIZE: Vec2 = vec2(1440.0, 810.0);
@@ -63,13 +65,23 @@ fn names(machine: &str, tools: &str, material: &str) -> Names {
 }
 
 /// The part's half section and the plan, as IntuiCAM reads and makes them.
-fn write_part(step: &Path, n: &Names, out: &Path) {
+fn write_part(step: &Path, n: &Names, wishes: &serde_json::Value, out: &Path) {
     let bytes = std::fs::read(step).expect("part file");
     let model = intuicam_io::read_model(&step.to_string_lossy(), &bytes).expect("STEP part");
     let mut job = Job::new(Settings {
         machine: n.machine.clone(),
         tools: n.tools.clone(),
         material: n.material.clone(),
+        threads: wishes["threads"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| ThreadRequest {
+                thread: MetricThread::parse(t.as_str().expect("thread"), false).expect("ISO 965-1 thread"),
+                length: None,
+            })
+            .collect(),
+        part_off_separately: wishes["part_off_separately"] == true,
         ..Settings::for_new_part()
     });
     job.set_part_with_faces("part", model.merged(), model.faces.clone());
@@ -89,13 +101,27 @@ fn write_part(step: &Path, n: &Names, out: &Path) {
         "profile": profile, "finished": finished, "operations": operations,
         "stock_radius": plan.workpiece.stock_radius, "cycle_time_s": plan.cycle_time_s,
         "program_lines": lines,
+        "findings": plan.warnings,
         "machine": {"name": n.machine.name, "stations": n.machine.tool_changer.stations(),
                     "power_kw": n.machine.spindle_power_kw, "max_rpm": n.machine.max_rpm},
     });
     std::fs::write(out.join("part.json"), v.to_string()).expect("part.json");
 }
 
-fn app(files: Vec<PathBuf>) -> Film<IntuiCamApp> {
+/// A file let go over the window.
+#[derive(Debug)]
+struct Dropped(PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
+}
+
+fn app() -> Film<IntuiCamApp> {
     let h = Harness::builder()
         .with_size(SIZE)
         .with_pixels_per_point(2.0)
@@ -104,11 +130,8 @@ fn app(files: Vec<PathBuf>) -> Film<IntuiCamApp> {
         .with_accessibility_check(false)
         .wgpu()
         .build_eframe(move |cc| {
-            let mut a = IntuiCamApp::new(cc);
+            let a = IntuiCamApp::new(cc);
             intuicam_theme::set_preference(&cc.egui_ctx, intuicam_theme::Preference::Dark);
-            for f in &files {
-                a.open_path(f);
-            }
             a
         });
     let out = PathBuf::from(std::env::args().nth(1).expect("out dir"));
@@ -130,20 +153,29 @@ fn planned(f: &mut Film<IntuiCamApp>) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let [_, out, step, machine, tools, material, film @ ..] = args.as_slice() else {
-        panic!("film-intuicam <out dir> <part.step> <machine> <tool set> <material> [<profile.json> <shots.json>]");
+    let [_, out, step, machine, tools, material, wishes, film @ ..] = args.as_slice() else {
+        panic!("film-intuicam <out dir> <part.step> <machine> <tool set> <material> <job.json> [<profile.json> <shots.json>]");
     };
     let (out, step) = (PathBuf::from(out), PathBuf::from(step));
     std::fs::create_dir_all(&out).expect("out dir");
     let n = names(machine, tools, material);
-    write_part(&step, &n, &out);
+    let wishes = std::fs::read_to_string(wishes).expect("job file");
+    write_part(&step, &n, &serde_json::from_str(&wishes).expect("job file"), &out);
     let [profile, shots] = film else { return };
 
-    let mut f = app(vec![step, PathBuf::from(profile)]);
+    // the app as a new user finds it; the shots bring the files in
+    let mut f = app();
+    let files = [("part", step), ("scan", PathBuf::from(profile))];
     let text = std::fs::read_to_string(shots).expect("shot list");
     planned(&mut f);
-    f.play(&serde_json::from_str(&text).expect("shot list"), &mut |f, verb, _| match verb {
+    f.play(&serde_json::from_str(&text).expect("shot list"), &mut |f, verb, a| match verb {
         "wait for the plan" => planned(f),
+        // a file from the desktop, let go over the window
+        "drop" => {
+            let (_, path) = files.iter().find(|(n, _)| a[0] == *n).expect("part or scan");
+            f.h.input_mut().dropped_files.push(std::sync::Arc::new(Dropped(path.clone())));
+            f.frame();
+        }
         _ => panic!("no step called {verb:?}"),
     });
     f.finish();

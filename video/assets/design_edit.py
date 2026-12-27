@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-story = json.loads(Path("story.json").read_text())
+story = json.loads(Path("story-design.json").read_text())
 out = Path("work/design")
 out.mkdir(exist_ok=True, parents=True)
 fps = 24
