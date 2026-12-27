@@ -99,7 +99,7 @@ fn write_part(step: &Path, n: &Names, wishes: &serde_json::Value, out: &Path) {
         .collect();
     let v = serde_json::json!({
         "profile": profile, "finished": finished, "operations": operations,
-        "stock_radius": plan.workpiece.stock_radius, "cycle_time_s": plan.cycle_time_s,
+        "stock_radius": plan.workpiece.stock_radius, "chuck_face": plan.workpiece.chuck_face, "thread_zones": plan.thread_zones, "cycle_time_s": plan.cycle_time_s,
         "program_lines": lines,
         "findings": plan.warnings,
         "machine": {"name": n.machine.name, "stations": n.machine.tool_changer.stations(),
