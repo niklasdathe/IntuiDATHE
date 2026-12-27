@@ -75,14 +75,17 @@ export class Piece {
       for (let q = 0; q < rows; q++) {
         // the first and the last row close the ends: from the outside to the bore
         const end = q === 0 || q === rows - 1, bin = Math.min(hi, Math.max(lo, a + q - 1)), z = this.toLathe(stock.cut.z0 + bin * dz);
-        const p = Math.max(lo, bin - 1), o = Math.min(hi, bin + 1), threaded = t && bin > t.first && bin < t.first + t.bins - 1;
+        // the slope over a few bins, for a smooth shine, but not across a step
+        let e = 4;
+        while (e > 1 && Math.abs(base[Math.min(hi, bin + e)] - 2 * base[bin] + base[Math.max(lo, bin - e)]) > 0.03 * e) e--;
+        const p = Math.max(lo, bin - e), o = Math.min(hi, bin + e), threaded = t && bin > t.first && bin < t.first + t.bins - 1;
         const plain = end ? ri[bin] : base[bin], slope = (base[o] - base[p]) / ((o - p || 1) * dz);
         for (let j = 0; j <= S; j++) {
           let r = plain, s = slope;
           if (threaded && !end) {
             const w = w0 + (w1 - w0) * j / S, k = bin - t.first;
             r = pick(r, around(t, k, w, turns, n));
-            s = (pick(base[o], around(t, k + 1, w, turns, n)) - pick(base[p], around(t, k - 1, w, turns, n))) / (2 * dz);
+            s = (pick(base[bin + 1], around(t, k + 1, w, turns, n)) - pick(base[bin - 1], around(t, k - 1, w, turns, n))) / (2 * dz);
           }
           const at = (side * grid + q * (S + 1) + j) * 3, sign = side ? -1 : 1, l = Math.hypot(1, s);
           pos.array[at] = r * cos[j]; pos.array[at + 1] = r * sin[j]; pos.array[at + 2] = z;

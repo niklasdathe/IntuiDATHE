@@ -23,7 +23,7 @@
     {"id": "thread", "kind": "lathe", "beats": 8, "view": "thread", "op": "Threading", "head": "Cut the thread, pass by pass.", "tag": "Simulation, moved by the recorded LinuxCNC run"},
     {"id": "drill", "kind": "lathe", "beats": 6, "view": "mouth", "open": true, "op": "Drilling", "head": "Drill it through.", "tag": "Cut open to look inside"},
     {"id": "bore", "kind": "lathe", "beats": 6, "view": "mouth", "open": true, "op": "Rough boring", "head": "Bore it to size.", "tag": "Cut open to look inside"},
-    {"id": "thread-in", "kind": "lathe", "beats": 8, "view": "mouth", "open": true, "op": "Internal threading", "head": "And the thread inside.", "tag": "Cut open to look inside"},
+    {"id": "thread-in", "kind": "lathe", "beats": 8, "view": "mouth", "open": true, "op": "Threading", "nth": 1, "head": "And the thread inside.", "tag": "Cut open to look inside"},
     {"id": "scan", "kind": "lathe", "beats": 16, "view": "scan", "head": "Measured before it leaves the machine.", "sub": "The part blocks the light. Where the shadow ends is its edge.", "tag": "Design render, simulated scan"},
     {"id": "compare", "kind": "app", "beats": 8, "shot": "cam/scan", "head": "Compared with the plan.", "zoom": [1.1, 1.75], "at": [0.42, 0.25], "tag": "Simulated scan"},
     {"id": "part-off", "kind": "lathe", "beats": 6, "view": "off", "op": "Parting off", "head": "Only then is it cut off.", "tag": "Simulation, moved by the recorded LinuxCNC run"},

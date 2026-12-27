@@ -314,8 +314,8 @@ export class Stage {
       const at = o => this.station(order[o]), a = at(Math.max(0, n - 1)), way = n ? ((at(n) - a + 12) % 8) - 4 : 0;
       this.pose(0, { chips: false });
       this.slides(34, part + 62, a + way * smooth(f / 0.45));
-      const c = V(part + 60, 78, -78);
-      this.set(V(part - 60 + 40 * k, 175, 330), c, 34);
+      const c = V(part + 66, 24, -30);
+      this.set(V(part - 40 + 50 * k, 120, 190), c, 34);
       light(300, c);
       hud = { tool: order[n], name: this.info.stations[at(n)].kind, count: [n + 1, order.length] };
     } else if (scanning) {
