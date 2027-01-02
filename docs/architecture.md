@@ -61,6 +61,23 @@ holds five levels that are never mixed:
 
 ![A split surface keeps its requirement](images/model/identity.png)
 
+### Least technical debt in the format
+
+Code can be changed any time, saved files cannot. So the format is written down first, with a schema
+and six example parts, before any code ([IntuiCAM #767](https://github.com/niklasdathe/IntuiCAM/issues/767), all ten rules there).
+
+![Facts that stay, and results that can be made again](images/model/facts-and-results.png)
+
+- **Facts and results are kept apart.** Only facts have to stay readable for ever; results can be
+  deleted and made again.
+- **The file never holds the program's own types**, nor names of a kernel, controller or CAD program.
+- **A surface is named once.** How it was recognised is stored beside the name, so matching can
+  improve without touching old files.
+- **A fact is stored once**, and each stage removes what it replaces.
+- **Version 1 is fixed late:** when the 14 steps run, all 45 real parts survive saving, a second
+  reader written from the description alone agrees, and one real part has been cut. Until then files
+  are marked *draft*; afterwards they stay readable.
+
 Order of work, in four stages with files split between threads: [IntuiDATHE #48](https://github.com/niklasdathe/IntuiDATHE/issues/48). The whole way
 is one test of 14 steps ([IntuiCAM #764](https://github.com/niklasdathe/IntuiCAM/issues/764)).
 
