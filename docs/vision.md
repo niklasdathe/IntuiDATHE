@@ -98,6 +98,8 @@ instrument that is not part of the lathe.* First part: a stepped shaft ([IntuiDA
 |---|---|---|
 | Lasting record of the part | separate files | [IntuiCAM #735](https://github.com/niklasdathe/IntuiCAM/issues/735) |
 | Requirements and faces to keep, as data | a rule inside the simulation | [IntuiCAM #736](https://github.com/niklasdathe/IntuiCAM/issues/736) |
+| From any surface to its size, steps, program lines and measurement | line numbers only | [IntuiDATHE #48](https://github.com/niklasdathe/IntuiDATHE/issues/48) |
+| One file to hand on, with everything linked | settings and mesh only | [IntuiCAM #757](https://github.com/niklasdathe/IntuiCAM/issues/757) |
 | Find the part again after it was out | zero by hand | [IntuiCAM #741](https://github.com/niklasdathe/IntuiCAM/issues/741) |
 | Relative changes, cut here | shorten and move a shoulder | [IntuiCAM #743](https://github.com/niklasdathe/IntuiCAM/issues/743) |
 | Clean up a worn face | no | [IntuiCAM #742](https://github.com/niklasdathe/IntuiCAM/issues/742) |

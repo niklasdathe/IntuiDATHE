@@ -29,6 +29,60 @@ Rules for the record:
   machine. `G54` and `G55` are worked out from that and nobody has to think about them.
 - **It knows no screen, file or controller**, so it runs in the browser like the rest of the core.
 
+## One model, many files
+
+STEP, STEP-NC, G-code, scans and `.intui` files are ways in and out. The record is the model, and it
+holds five levels that are never mixed:
+
+| Level | Example, collar shaft | Comes from |
+|---|---|---|
+| Design | cylinder Ø20, 20 mm long | STEP, SolidCraft, a template, a scan |
+| Requirement and feature | h6, seat of a bearing | PMI, typed, recognised |
+| Steps | roughing, then finish turning with T1 | planner |
+| Motion | the lines that cut it | posted program, read back independently |
+| Real part | expected and measured diameter | simulation, scan |
+
+![Each program line and the surface it leaves](images/model/surface-to-line.png)
+
+*Prototype on the collar shaft: worked out from the program and the drawing, nothing measured.*
+
+- **A surface has a lasting name.** First SolidCraft's own face name, then the UUID of AP242, then
+  comparison of shape and neighbours ([IntuiCAM #754](https://github.com/niklasdathe/IntuiCAM/issues/754)). If two fit equally well, a person
+  decides and no program is released.
+- **Everything points at that name:** requirements ([IntuiCAM #736](https://github.com/niklasdathe/IntuiCAM/issues/736)), steps and program
+  lines ([IntuiCAM #755](https://github.com/niklasdathe/IntuiCAM/issues/755)), measured sizes ([IntuiCAM #759](https://github.com/niklasdathe/IntuiCAM/issues/759)). Never at a diameter or a position in a list.
+- **The map from line to surface is worked out by the independent check**, not claimed by the part
+  of the software that wrote the program.
+- **Every value says where it comes from:** drawing, typed, recognised, calculated, simulated or
+  measured. Only *measured* proves a size.
+- **A change marks what is out of date.** The whole program is checked again every time.
+- **`.intui` is the file to hand on** ([IntuiCAM #757](https://github.com/niklasdathe/IntuiCAM/issues/757)): one ZIP with the record, the
+  untouched original, the jobs and the scans. STEP-NC and a changed STEP are written when asked for.
+
+![A split surface keeps its requirement](images/model/identity.png)
+
+### Least technical debt in the format
+
+Code can be changed any time, saved files cannot. So the format is written down first, with a schema
+and six example parts, before any code ([IntuiCAM #767](https://github.com/niklasdathe/IntuiCAM/issues/767), all ten rules there).
+
+![Facts that stay, and results that can be made again](images/model/facts-and-results.png)
+
+- **Facts and results are kept apart.** Only facts have to stay readable for ever; results can be
+  deleted and made again.
+- **The file never holds the program's own types**, nor names of a kernel, controller or CAD program.
+- **A surface is named once.** How it was recognised is stored beside the name, so matching can
+  improve without touching old files.
+- **A fact is stored once**, and each stage removes what it replaces.
+- **Version 1 is fixed late:** when the 14 steps run, all 45 real parts survive saving, a second
+  reader written from the description alone agrees, and one real part has been cut. Until then files
+  are marked *draft*; afterwards they stay readable.
+
+Order of work, in four stages with files split between threads: [IntuiDATHE #48](https://github.com/niklasdathe/IntuiDATHE/issues/48). The whole way
+is one test of 14 steps ([IntuiCAM #764](https://github.com/niklasdathe/IntuiCAM/issues/764)).
+
+![Stages A to D](images/model/stages.png)
+
 ## The loop
 
 1. **State what is wanted:** shape, sizes that matter, faces to keep ([IntuiCAM #736](https://github.com/niklasdathe/IntuiCAM/issues/736)).
@@ -63,14 +117,16 @@ spindle errors are still shared. So:
 ## Where the new pieces go
 
 They start inside IntuiCAM, the host-independent core that every screen already uses. Only the
-record gets a crate at once. The others begin as modules and become crates when a second user needs
+record and its file get crates at once. The others begin as modules and become crates when a second user needs
 them alone.
 
 | Piece | Job | Starts from | First home |
 |---|---|---|---|
-| workpiece | the record | `Job`, `ScannedPart`, `MeasuredProfile` | new crate `intuicam-workpiece`, [IntuiCAM #735](https://github.com/niklasdathe/IntuiCAM/issues/735) |
+| model | the record | `Job`, `ScannedPart`, `MeasuredProfile` | new crate `intui-model`, [IntuiCAM #735](https://github.com/niklasdathe/IntuiCAM/issues/735) |
 | session | clampings, steps, way back | `.changes.json`, step numbers in programs | module of it, [IntuiGUI #248](https://github.com/niklasdathe/IntuiGUI/issues/248) |
 | intent, constraints | sizes that matter, purposes, faces to keep | PMI, fits, gouge check of `rework` | module of it, [IntuiCAM #736](https://github.com/niklasdathe/IntuiCAM/issues/736) |
+| profile | editable turned shape, templates | `revolved_section_step`, `rework` | module of it, [IntuiCAM #758](https://github.com/niklasdathe/IntuiCAM/issues/758) |
+| package | the `.intui` file | `.intuicam` | new crate `intui-package`, [IntuiCAM #757](https://github.com/niklasdathe/IntuiCAM/issues/757) |
 | registration | find the part again | `scan_part`, two set-ups in `multi_setup` | `intuicam-project`, [IntuiCAM #741](https://github.com/niklasdathe/IntuiCAM/issues/741) |
 | metrology | decisions, several sources | `scan`, `gdt`, `dimension`, `intuicam-report` | `intuicam-project`, [IntuiSCAN #240](https://github.com/niklasdathe/IntuiSCAN/issues/240) |
 | adaptive | correct, measure in between | IntuiGUI `correction.rs`, `rework` | `intuicam-project`, [IntuiCAM #738](https://github.com/niklasdathe/IntuiCAM/issues/738), [IntuiCAM #739](https://github.com/niklasdathe/IntuiCAM/issues/739) |
