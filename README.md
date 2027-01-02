@@ -11,6 +11,17 @@ together as git submodules; the work happens in each of them.
 > is verified against virtual LinuxCNC lathes. Do not run generated programs on a real
 > machine without independent simulation, a dry run and supervision.
 
+## Where it is going
+
+Put a part in the lathe, or open a drawing, say what you want, press start. The lathe cuts, measures
+and corrects until the part is right, or says plainly why it cannot be. The part is at the centre,
+not the program.
+
+![The part at the centre of planning, cutting and measuring](docs/images/vision/loop.png)
+
+- [Product vision](docs/vision.md): promises, order of work, targets, and how far each piece is
+- [Architecture](docs/architecture.md): the record of the part and where the new pieces go
+
 **Try it in your browser** (WebAssembly, runs locally, nothing is uploaded):
 [IntuiCAM](https://niklasdathe.github.io/IntuiCAM/) and the
 [IntuiGUI demo](https://niklasdathe.github.io/IntuiGUI/), which drives a stand-in lathe
@@ -139,7 +150,7 @@ edge onto a line sensor.
 
 **IntuiLATHE** is a design study, also shown as a CAD render and not a photo: the lathe with
 its lid open, the spindle and chuck on the left, the turret behind the part, the tailstock on
-the right and the operator screen on its swivel arm.
+the right and the operator screen fixed to the right side.
 
 ![IntuiLATHE: render of the desktop lathe with its lid open](https://raw.githubusercontent.com/niklasdathe/IntuiLATHE/main/mechanics/design/photo_open.png)
 
